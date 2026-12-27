@@ -1,0 +1,8 @@
+{
+  "framework": "vite",
+  "buildCommand": "VITE_ONLINE=1 vite build",
+  "outputDirectory": "dist",
+  "regions": ["syd1"],
+  "functions": { "api/room.js": { "maxDuration": 800 } },
+  "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }]
+}

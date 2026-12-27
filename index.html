@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sandwake</title>
+<meta name="claude:search" content="Sandwake is a third-person 3D racing game played in the browser. You ride a giant armoured desert worm, collect glowing salt to grow longer and faster, and unseat rivals by making them crash into your flank. Race laps or roam an open desert against computer riders. Golden-hour dunes, blowing sand, touch, keyboard and gamepad controls.">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="bars"></div>
+<div id="hud" hidden>
+  <div id="pos"><b id="place"></b><span id="laps"></span><span id="clock"></span></div>
+  <ol id="board"></ol>
+  <canvas id="map" width="360" height="360"></canvas>
+  <div id="gauge"><div id="len"><b></b><span>metres</span></div><div id="surge"><i></i></div><div id="under"><span id="surgeText">Surge</span><span id="grip">Grip<i></i><i></i><i></i></span></div></div>
+  <button id="slot" aria-label="Use power"><canvas width="120" height="120"></canvas><span id="charges"></span><span id="slotName"></span><kbd>E</kbd></button>
+  <div id="mark"><svg viewBox="0 0 60 60"><path d="M30 5 53 48 30 38 7 48Z"/></svg><b></b><span></span></div>
+  <div id="alert"></div>
+  <div id="tags"></div><div id="big"></div><div id="toast"></div><div id="feed"></div>
+</div>
+<div id="touch" hidden><div id="stick"><i></i></div><button id="tBoost">Surge</button></div>
+<div id="skip" hidden>Press space or tap to skip</div>
+<main id="title" hidden>
+  <h1>Sandwake</h1>
+  <p id="pitch">Ride something enormous. Eat salt, grow long, and let the others crash into you.</p>
+  <div id="modes"><button id="goRace" class="go"><b>Race</b><span>Two laps, twelve worms</span></button><button id="goOpen" class="go"><b>Open desert</b><span>No finish line. Get huge.</span></button><button id="goNet" class="go" hidden><b>With friends</b><span>Private room, up to eight</span></button></div>
+  <div id="net" hidden>
+    <div id="netPick"><button id="netHost" class="go"><b>Host a room</b></button><form id="netJoin"><input id="netCode" aria-label="Room code" placeholder="Room code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="netGo" class="go quiet"><b>Join</b></button></form></div>
+    <div id="netRoom" hidden><div id="netHead"><span>Room</span><b id="netBig"></b><button id="netCopy">Copy invite link</button></div><input id="netLink" hidden readonly aria-label="Invite link"><ul id="netList"></ul><p id="netCount"></p><div id="netStart" class="row"><button id="netRace" class="go"><b>Start race</b></button><button id="netOpen" class="go quiet"><b>Start open desert</b></button></div></div>
+    <p id="netSay" role="status"></p><button id="netBack">Back</button>
+  </div>
+  <div id="opts">
+    <div class="opt"><label id="lShell">Your worm</label><div id="shells" role="group" aria-labelledby="lShell"></div></div>
+    <div class="opt"><label for="name">Rider name</label><input id="name" maxlength="14" autocomplete="off" spellcheck="false"></div>
+    <div class="opt"><label for="quality">Graphics</label><select id="quality"></select></div>
+    <div class="opt"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="100"></div>
+  </div>
+  <div id="keys"></div>
+</main>
+<section id="end" hidden><h2 id="endTitle"></h2><p id="endText"></p><ol id="endBoard"></ol><p id="endWait" hidden></p><div class="row"><button id="again" class="go"><b>Ride again</b></button><button id="menu" class="go quiet"><b>Main menu</b></button></div></section>
+<section id="pause" hidden><h2>Paused</h2><div class="row"><button id="resume" class="go"><b>Resume</b></button><button id="quit" class="go quiet"><b>Main menu</b></button></div></section>
+<div id="load"><h1>Sandwake</h1><p id="loadText">Raking the dunes</p><div><i></i></div></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

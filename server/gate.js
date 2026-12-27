@@ -1,0 +1,13 @@
+// Invite gate: nobody gets the page or the room server without the code in INVITE_CODE.
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+export const token = async code => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sandwake:' + code))).slice(0, 40);
+export const cookie = (h, n) => (h || '').split(/;\s*/).find(c => c.startsWith(n + '='))?.slice(n.length + 1);
+const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+export const allowed = async (cookies, code) => !!code && same(cookie(cookies, 'sw'), await token(code));
+/** returns null to let the request through, or { status, headers, body } */
+export async function gate(url, cookies, code, secure = true) {
+  if (await allowed(cookies, code)) return null; const given = (url.searchParams.get('invite') || '').trim();
+  if (code && same(given.toLowerCase(), code.toLowerCase())) { const to = new URL(url); to.searchParams.delete('invite'); const age = `Path=/; Max-Age=7776000; SameSite=Lax${secure ? '; Secure' : ''}`; return { status: 302, headers: [['Location', to.pathname + to.search], ['Set-Cookie', `sw=${await token(code)}; HttpOnly; ${age}`], ['Set-Cookie', `swi=${encodeURIComponent(code)}; ${age}`], ['Cache-Control', 'no-store']], body: '' }; }
+  const room = (url.searchParams.get('room') || '').replace(/[^A-Za-z]/g, '').slice(0, 6);
+  return { status: 401, headers: [['Content-Type', 'text/html; charset=utf-8'], ['Cache-Control', 'no-store'], ['X-Robots-Tag', 'noindex']], body: `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Sandwake</title><style>body{margin:0;min-height:100vh;display:grid;align-content:end;gap:14px;padding:8vmin;box-sizing:border-box;background:linear-gradient(#3b1b16,#b9623a 72%,#e6a566);color:#fff0d6;font:18px/1.4 system-ui,sans-serif}h1{font:800 clamp(56px,13vw,150px)/.9 Impact,sans-serif;margin:0;text-transform:uppercase}form{display:flex;gap:10px;flex-wrap:wrap}input,button{font:inherit;padding:12px 16px;border:0;border-radius:3px}button{background:#2a1410;color:#fff0d6;font-weight:600}</style><h1>Sandwake</h1><p>${code ? given ? 'That code did not work. Check it with whoever invited you.' : 'This is a private playtest. Enter your invite code to ride.' : 'Not open yet: the site owner still has to set an invite code.'}</p>${code ? `<form>${room ? `<input type="hidden" name="room" value="${room}">` : ''}<input name="invite" aria-label="Invite code" placeholder="Invite code" autofocus autocomplete="off"><button>Enter</button></form>` : ''}` };
+}
