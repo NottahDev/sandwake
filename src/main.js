@@ -55,7 +55,8 @@ export function tick(dt, inp) { // advance everything by dt seconds of real time
   if (me) { if (view.cine.on && view.cine.done && view.fade < .03) { $('skip').hidden = true; if (mode === 'race' || N) { view.cine.stop(); if (N?.role === 'guest') N.back(); else W.respawn(me); events(); hud.dim(false); view.fade = 0; } else { view.cine.stop(); view.fade = 0; results(); me = view.me = null; view.star = null; } } if (me && over > 0) { over -= g; if (over <= 0) { results(); me = view.me = null; view.star = W.worms[0]; view.orbit = 0; } } if (me) hud.update(W, me, dt, view); }
   const s = me || view.star; if (s) audio.frame(dt, { speed: s.speed || 0, ground: s.grounded && s.state === 'ride' ? 1 : .15, boost: s.boosting ? 1 : 0, storm: s.storm || 0, near: me ? 1 : .35, heat: mode === 'menu' ? .1 : paused ? .1 : Math.min(1, .3 + (s.boosting || s.gale ? .5 : 0) + s.speed / 160 + (mode === 'race' && me?.lap === LAPS - 1 ? .2 : 0)) });
 }
-function frame(t) { const dt = Math.min(.1, (t - last) / 1000); last = t; if (dt > 0) { tick(dt, input.read(dt)); if (!document.hidden) view.render(paused ? 0 : dt * (view.cine.on ? view.cine.scale : 1)); adapt(dt); } if (!window.__stop) requestAnimationFrame(frame); }
+let drawn = 0; // when the browser last let us draw: some stop drawing a covered tab without calling it hidden
+function frame(t) { drawn = performance.now(); const dt = Math.min(.1, (t - last) / 1000); last = t; if (dt > 0) { tick(dt, input.read(dt)); if (!document.hidden) view.render(paused ? 0 : dt * (view.cine.on ? view.cine.scale : 1)); adapt(dt); } if (!window.__stop) requestAnimationFrame(frame); }
 
 function ui() {
   document.title = TITLE; $('goRace').onclick = () => play('race'); $('goOpen').onclick = () => play('open'); $('again').onclick = () => net()?.role === 'host' ? lobby.start(mode) : play(mode); $('menu').onclick = $('quit').onclick = quit; $('resume').onclick = () => pause(false);
@@ -64,6 +65,6 @@ function ui() {
   const K = [['Mouse or A D', 'steer'], ['Click, W or Shift', 'surge'], ['E or Space', 'use power'], ['Q', 'look back'], ['Wheel', 'zoom'], ['Esc', 'pause']]; for (const [a, b] of K) { const s = document.createElement('span'), i = document.createElement('b'); i.textContent = a; s.append(i, ' ' + b); $('keys').append(s); }
 }
 // a host who switches tabs must keep the match running for everyone else: a worker's clock is not throttled
-const clockWorker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' }))); let wt = 0; clockWorker.onmessage = () => { const t = performance.now(), dt = Math.min(.1, (t - wt) / 1000); wt = t; if (document.hidden && net() && mode !== 'menu') { tick(dt, null); last = t; } };
+const clockWorker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' }))); clockWorker.onmessage = () => { const t = performance.now(); if ((document.hidden || t - drawn > 250) && net() && mode !== 'menu') { const dt = Math.min(.1, (t - last) / 1000); last = t; if (dt > 0) tick(dt, null); } };
 if (dev) window.G = { get lobby() { return lobby; }, begin, get view() { return view; }, get W() { return W; }, get me() { return me; }, play, tick, menu, set paused(v) { paused = v; }, events, hud, setMe(w) { me = w; view.me = w; } };
 boot().catch(e => { console.error(e); $('loadText').textContent = 'Something broke while loading: ' + e.message; });
