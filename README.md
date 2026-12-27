@@ -3,7 +3,8 @@
 Third-person desert worm racing for the browser. Ride an armoured worm, eat salt to grow longer and
 faster, and unseat rivals by making them crash into your flank.
 
-**To play: double-click `PLAY.html`.** No install, no server, works offline.
+**To play on your own:** open https://nottahdev.github.io/sandwake/, or download `docs/index.html` and double-click it.
+No install, no server, works offline.
 
 ## Controls
 
@@ -60,7 +61,7 @@ Friends need a way to reach that port (same Wi-Fi, or a tunnel).
 ```
 npm install
 npm run dev      # live-reloading dev server
-npm run build    # writes dist/index.html, the single-file game (copy it over PLAY.html)
+npm run build    # writes dist/index.html, the single-file game (copy it over docs/index.html)
 npm test         # contact rules, simulated network, and bots playing both modes
 ```
 
