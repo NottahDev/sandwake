@@ -1,16 +1,17 @@
 // Uniforms, textures and small helpers used by every render module.
 import * as THREE from 'three';
-import { SIZE, GRID } from '../sim/config.js';
+import { SIZE, GRID, WORLD_R } from '../sim/config.js';
 import { noise } from '../sim/terrain.js';
 import { COMMON, SKY, LIGHT } from './glsl.js';
 
 export const U = { // one set of uniform objects, shared by reference across materials
   uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, tHeight: { value: null }, tNormal: { value: null }, tDeform: { value: null }, tNoise: { value: null },
   tSh0: { value: null }, tSh1: { value: null }, uSh0: { value: new THREE.Matrix4() }, uSh1: { value: new THREE.Matrix4() }, uShOn: { value: 1 },
-  tSpine: { value: null }, uStep: { value: 1.5 }, uWave: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, tDetail: { value: null }, tDust: { value: null }, tGlow: { value: null },
+  tSpine: { value: null }, uStep: { value: 1.5 }, uWave: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uMound: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, tDetail: { value: null }, tDust: { value: null }, tGlow: { value: null },
+  uWall: { value: new THREE.Vector4(0, 0, WORLD_R, 0) }, uRing: { value: 0 }, // storm wall: centre, radius, hardness; how broken the ring is
 };
 export const pick = (...k) => Object.fromEntries(k.map(n => [n, U[n]]));
-const BASE = ['uTime', 'uCam', 'tHeight', 'tNormal', 'tDeform', 'tNoise', 'uWave'], LIT = ['tSh0', 'tSh1', 'uSh0', 'uSh1', 'uShOn'];
+const BASE = ['uTime', 'uCam', 'tHeight', 'tNormal', 'tDeform', 'tNoise', 'uWave', 'uMound'], LIT = ['tSh0', 'tSh1', 'uSh0', 'uSh1', 'uShOn'];
 export function material({ vs, fs, uniforms = {}, lit = false, spine = false, ...o }) {
   return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...pick(...BASE, ...(lit ? LIT : []), ...(spine ? ['tSpine', 'uStep'] : []), 'tDetail', 'tDust', 'tGlow'), ...uniforms }, vertexShader: COMMON + vs, fragmentShader: COMMON + SKY + (lit ? LIGHT : '') + fs, ...o });
 }

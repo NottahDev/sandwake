@@ -1,0 +1,10 @@
+// How often would we draw on every kind of screen? Never more than asked for, evenly, and nothing at all for a page nobody can see.
+//   node tools/pace.mjs
+import { Pace } from '../src/ui/pace.js'; let bad = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; };
+/** ten seconds of a screen that refreshes hz times a second, give or take a little, and a game that takes `ms` to make a picture */
+function screen(hz, fps, { ms = 0, shake = .15 } = {}) { const P = new Pace(), T = 1000 / hz, at = []; let s = 7, free = 0; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let k = 0; k * T < 11000; k++) { const t = k * T + (r() - .5) * shake; if (t < free) continue; if (P.ask(t, fps)) { at.push(t); free = t + ms; } } const L = at.filter(t => t >= 1000), gaps = L.slice(1).map((t, i) => t - L[i]), most = Math.max(0, ...L.map((t, i) => L.filter((q, k) => k >= i && q < t + 999.5).length)); return { rate: L.length / 10, most, even: Math.max(...gaps) - Math.min(...gaps) < T * .5 + .5, gaps }; }
+for (const [fps, what] of [[60, 'riding'], [30, 'title and pause']]) { const row = [60, 90, 100, 120, 144, 165, 180, 240, 300, 360, 480].map(hz => [hz, screen(hz, fps)]); ok(row.every(([, r]) => r.most <= fps), `${what}: never more than ${fps} in any one second, on ${row.length} kinds of screen`); ok(row.every(([, r]) => r.even), `${what}: evenly spaced on all of them (${row.map(([hz, r]) => `${hz} Hz: ${r.rate.toFixed(0)}`).join(', ')})`); ok(row.every(([, r]) => r.rate >= fps * .74), `${what}: and never much fewer`); }
+{ const r = screen(75, 60); ok(r.most <= 61 && r.rate > 57, `an old 75 Hz screen gets ${r.rate.toFixed(0)}, with a small stutter, rather than 37`); }
+{ const r = screen(144, 60, { ms: 30 }); ok(r.rate > 28 && r.rate <= 34, `a machine that needs 30 ms a picture draws as fast as it can (${r.rate.toFixed(0)} a second)`); }
+{ const r = screen(240, 120); ok(r.most <= 121 && r.rate > 115, `?fps=120 on a 240 Hz screen: ${r.rate.toFixed(0)}`); } { const r = screen(144, 0); ok(!r.rate, 'hidden: nothing'); }
+console.log(bad ? `\n${bad} pace check(s) FAILED` : '\npace: a good guest'); process.exit(bad ? 1 : 0);

@@ -3,7 +3,9 @@ import { HostRoom, GuestRoom } from '../net/link.js';
 import { Host, Guest } from '../net/session.js';
 import { LIVERIES } from '../sim/config.js';
 const $ = i => document.getElementById(i);
-export const ONLINE = import.meta.env.VITE_ONLINE === '1';
+// on when it was built for a server, or when the page was let in by the studio's own playtest house, which leaves a cookie to say so
+const house = () => { try { return /(^|;\s*)cgs_house=1(;|$)/.test(document.cookie); } catch { return false; } };
+export const ONLINE = import.meta.env.VITE_ONLINE === '1' || house();
 export class Lobby {
   /** hooks: me() -> {name, livery}, terrain, begin(W, worm, mode), roster(id), leave(message), feed(text) */
   constructor(hooks) { this.h = hooks; this.net = null; this.room = null; if (!ONLINE) return; $('goNet').hidden = false; $('goNet').onclick = () => this.open(); $('netBack').onclick = () => this.leave(); $('netHost').onclick = () => this.host(); $('netJoin').onsubmit = e => { e.preventDefault(); this.join($('netCode').value); }; $('netCopy').onclick = () => this.copy(); $('netRace').onclick = () => this.start('race'); $('netOpen').onclick = () => this.start('open'); }

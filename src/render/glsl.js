@@ -23,7 +23,8 @@ vec2 HS(vec2 xz){vec2 p=clamp((xz+SIZE*.5)/SIZE*GRID-.5,vec2(0.),vec2(GRID-1.001
 vec2 dUV(vec2 xz){return xz/2048.+.5;}
 float dentY(vec4 d){return d.g*(1.-smoothstep(.0,.9,d.r/(d.g+.35)))-d.r;}
 uniform vec4 uWave[4]; // x,z,radius,height
-float waveY(vec2 p){float h=0.;for(int i=0;i<4;i++){vec4 w=uWave[i];if(w.w==0.)continue;float d=(distance(p,w.xy)-w.z)/5.5;h+=w.w*exp(-d*d)*(1.+.3*sin(d*3.));}return h;}
+uniform vec4 uMound[3];  // the same for something long moving underneath: its back breaks the surface in three places. Unused unless a mode sets it
+float waveY(vec2 p){float h=0.;for(int i=0;i<4;i++){vec4 w=uWave[i];if(w.w==0.)continue;float d=(distance(p,w.xy)-w.z)/5.5;h+=w.w*exp(-d*d)*(1.+.3*sin(d*3.));}if(uMound[0].w>.01){float m=0.;for(int i=0;i<3;i++){vec4 w=uMound[i];vec2 q=p-w.xy;m=max(m,w.w*exp(-dot(q,q)/(w.z*w.z)));}h+=m*(1.+.16*sin(p.x*.9+uTime*7.)*sin(p.y*.8-uTime*6.));}return h;}
 float hash1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 hash3(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
 float hg(float c,float g){float k=1.+g*g-2.*g*c;return (1.-g*g)/(12.566*k*sqrt(k));}

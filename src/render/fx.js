@@ -28,11 +28,12 @@ export class Particles {
 
 export function skyMesh() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  const m = new THREE.Mesh(g, material({ depthWrite: false, depthFunc: THREE.LessEqualDepth, vs: `uniform mat4 uInv;out vec3 vD;void main(){vec4 a=uInv*vec4(position.xy,1.,1.);vD=a.xyz/a.w-uCam;gl_Position=vec4(position.xy,1.,1.);}`, uniforms: { uInv: { value: new THREE.Matrix4() } },
-    fs: `in vec3 vD;out vec4 o;
+  const m = new THREE.Mesh(g, material({ depthWrite: false, depthFunc: THREE.LessEqualDepth, vs: `uniform mat4 uInv;out vec3 vD;void main(){vec4 a=uInv*vec4(position.xy,1.,1.);vD=a.xyz/a.w-uCam;gl_Position=vec4(position.xy,1.,1.);}`, uniforms: { uInv: { value: new THREE.Matrix4() }, uRing: U.uRing },
+    fs: `in vec3 vD;uniform float uRing;out vec4 o;
     // a banded giant with a tilted ring, half drowned in haze
     vec4 planet(vec3 d){vec3 c=normalize(vec3(.72,.34,.62));float R=.235;float b=dot(d,c);vec3 q=d-c*b;float r2=dot(q,q);vec3 lit_=normalize(vec3(SUN.x,SUN.y+.25,SUN.z)-c*.1);vec4 a=vec4(0.);vec3 ax=normalize(vec3(.30,.90,-.22));
      if(b>0.){float dn=dot(d,ax),t=dot(c,ax)/dn;vec3 h=d*t-c;float rr=length(h)/R;float ring=smoothstep(1.36,1.42,rr)*(1.-smoothstep(2.18,2.24,rr))*(t>0.?1.:0.);float bands=.45+.55*texture(tNoise,vec2(rr*.9,.31)).r;bands*=1.-.85*smoothstep(.03,.0,abs(rr-1.80)-.012);vec3 rc=vec3(.95,.80,.62)*(.35+.55*bands);
+      if(uRing>0.){vec3 e1=normalize(cross(ax,vec3(0.,0.,1.))),e2=cross(ax,e1);float an=atan(dot(h,e1),dot(h,e2));float br=texture(tNoise,vec2(an*.31,rr*.22+.1)).r*.62+texture(tNoise,vec2(an*1.7,rr*.9)).a*.42;float gap=smoothstep(.62,.30,abs(an-1.05)*(1.1-.2*uRing));ring*=mix(1.,smoothstep(.46,.60,br+.04)*(1.-gap)*.75,smoothstep(.45,1.,uRing))*(1.-.45*smoothstep(.0,.5,uRing)*smoothstep(1.62,1.44,rr));}
       float inside=smoothstep(R*R,R*R*.985,r2);float z=sqrt(max(R*R-r2,0.));vec3 n=normalize(q-c*z);float lat=dot(n,ax);float w=texture(tNoise,vec2(atan(n.x,n.z)*.22,lat*.9)).r-.5;float bd=texture(tNoise,vec2(.17,lat*1.05+w*.06)).a;vec3 pc=mix(vec3(.62,.40,.30),vec3(.93,.78,.60),bd);pc*=.12+1.05*smoothstep(-.15,.75,dot(n,lit_));
       vec3 sp=n*R;float rs=length(sp-ax*dot(sp,ax)+lit_*0.)/R;pc*=1.-.0*rs;a=vec4(pc,inside);bool front=t<1.;if(!(inside>.5&&!front)){float ra=ring*bands*.72;a.rgb=mix(a.rgb,rc,ra);a.a=max(a.a,ra);}}return a;}
     void main(){vec3 d=normalize(vD);vec3 c=skyBase(d);vec4 p=planet(d);c=mix(c,c*.55+p.rgb*vec3(.62,.60,.62),p.a*.62*smoothstep(-.02,.30,d.y));
@@ -44,27 +45,27 @@ export function skyMesh() {
 export class Air { // everything between the opaque render and the screen
   constructor(q, noise3) {
     this.q = q; this.depthU = { tDepth: { value: null }, uNF: { value: new THREE.Vector2(.3, 6000) } }; this.puffs = new Particles(q.puffs, 'puff', this.depthU); this.grains = new Particles(q.grains, 'grain', this.depthU); this.inv = { value: new THREE.Matrix4() }; const res = () => ({ value: new THREE.Vector2() });
-    this.vol = new Pass(LINZ + `uniform sampler3D tVol;uniform sampler2D tDust;uniform mat4 uInv;uniform float uStorm;out vec4 o;
+    this.vol = new Pass(LINZ + `uniform sampler3D tVol;uniform sampler2D tDust;uniform mat4 uInv;uniform float uStorm;uniform vec4 uWall;out vec4 o;
      #define STEPS ${q.steps}
      void main(){float d=texture(tDepth,vUv).r;vec4 h=uInv*vec4(vUv*2.-1.,d,1.);vec3 P=h.xyz/h.w;vec3 rd=P-uCam;float L=length(rd);rd/=L;float far=min(L,${q.volFar}.);
       float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));float T=1.;vec3 S=vec3(0.);float c=dot(rd,SUN);float ph=hg(c,.68)*.72+hg(c,-.15)*.28;ph=ph/(1.+ph*3.6);vec3 sun=SUNC*ph*2.3,amb=mix(vec3(.50,.40,.33),vec3(.42,.46,.52),.45)*.36;vec3 alb=vec3(.93,.70,.48);float t0=0.;
       vec3 w=vec3(WIND.x,0.,WIND.y);
-      for(int i=0;i<STEPS;i++){float a=(float(i)+1.)/float(STEPS);float t1=far*a*sqrt(a);float ds=t1-t0;float t=t0+ds*j;t0=t1;vec3 p=uCam+rd*t;vec4 tn=textureLod(tNormal,(p.xz+SIZE*.5)/SIZE,0.);float g=p.y-tn.b;if(g>70.&&uStorm<.01&&length(p.xz)<WORLD_R-150.)continue;g=max(g,0.);
+      for(int i=0;i<STEPS;i++){float a=(float(i)+1.)/float(STEPS);float t1=far*a*sqrt(a);float ds=t1-t0;float t=t0+ds*j;t0=t1;vec3 p=uCam+rd*t;vec4 tn=textureLod(tNormal,(p.xz+SIZE*.5)/SIZE,0.);float g=p.y-tn.b;float R=length(p.xz-uWall.xy);if(g>70.&&uStorm<.01&&R<uWall.z-150.)continue;g=max(g,0.);
        vec4 du=textureLod(tDust,dUV(p.xz),0.);float D=du.r;float H=1.5+4.2*min(D,1.6);
        vec3 np=p*.052-w*uTime*.36;float n=textureLod(tVol,np,0.).r;float n2=textureLod(tVol,p*.017-w*uTime*.10,0.).r;
        float body=max(0.,D*exp(-g/H)*1.25-.42*(1.-n)*min(1.,D*2.5))*.27;                         // worm wakes
        float crest=smoothstep(.02,-.12,dot(tn.rg,WIND))*smoothstep(3.5,0.,g);                       // spindrift off windward faces
        float low=(.0010*exp(-g*.10)+.034*pow(n,3.)*exp(-g*.75)*(.2+n2)+.020*crest*n2*n)*(.3+1.1*n2);
-       float haze=.00042*exp(-g*.035);float R=length(p.xz);float st=smoothstep(WORLD_R-35.,WORLD_R+130.,R+34.*(n2-.5))*exp(-g*.010)*(.018+.085*n2*n2)+uStorm*(.012+.05*n*n2);
+       float haze=.00042*exp(-g*.035);float st=smoothstep(uWall.z-35.*(1.-.6*uWall.w),uWall.z+mix(130.,46.,uWall.w),R+34.*(n2-.5))*exp(-g*mix(.010,.006,uWall.w))*(.018+.085*n2*n2)*(1.+.9*uWall.w)+uStorm*(.012+.05*n*n2);
        float dn=body+low+haze+st;if(dn<1e-4)continue;
        float vis=smoothstep(-2.,3.,p.y-tn.a);float D2=textureLod(tDust,dUV(p.xz+SUN.xz*5.),0.).r*exp(-(g+1.6)/H);vis*=exp(-D2*1.5-st*22.);
        float a2=1.-exp(-dn*ds);S+=T*a2*(alb*(sun*vis+amb*(1.-.4*min(1.,body*6.)))+textureLod(tGlow,dUV(p.xz),0.).rgb*exp(-g*.22)*.55);T*=1.-a2;if(T<.02)break;}
-      o=vec4(S,T);}`, { ...this.depthU, uRes: res(), tVol: { value: noise3 }, tDust: U.tDust, uInv: this.inv, uStorm: { value: 0 } });
+      o=vec4(S,T);}`, { ...this.depthU, uRes: res(), tVol: { value: noise3 }, tDust: U.tDust, uInv: this.inv, uStorm: { value: 0 }, uWall: U.uWall });
     this.blur = new Pass(LINZ + `uniform sampler2D tSrc;out vec4 o;void main(){vec2 px=1./vec2(textureSize(tSrc,0));float z=linz(texture(tDepth,vUv).r);vec4 s=vec4(0.);float w=0.;for(int y=-2;y<=1;y++)for(int x=-2;x<=1;x++){vec2 u=vUv+(vec2(x,y)+.5)*px;float k=1./(1.+abs(linz(texture(tDepth,u).r)-z)*(6./(z+4.)));s+=texture(tSrc,u)*k;w+=k;}o=s/w;}`, { ...this.depthU, uRes: res(), tSrc: { value: null } });
-    this.comp = new Pass(LINZ + `uniform sampler2D tScene;uniform sampler2D tAir;uniform mat4 uInv;uniform float uAnalytic;out vec4 o;void main(){vec3 c=texture(tScene,vUv).rgb;if(!(c.r+c.g+c.b<1e4))c=vec3(1.);float d=texture(tDepth,vUv).r;vec4 h=uInv*vec4(vUv*2.-1.,d,1.);vec3 rd=h.xyz/h.w-uCam;float L=length(rd);rd/=L;
-      if(d<1.){float hy=max(0.,h.y/h.w);float T=exp(-L*mix(.00058,.00022,smoothstep(0.,90.,hy))*(1.+uAnalytic*1.2));float R=length(h.xz/h.w);T*=exp(-smoothstep(WORLD_R+10.,WORLD_R+420.,R)*1.7);c=mix(fogCol(rd),c,T);}
+    this.comp = new Pass(LINZ + `uniform sampler2D tScene;uniform sampler2D tAir;uniform mat4 uInv;uniform float uAnalytic;uniform vec4 uWall;out vec4 o;void main(){vec3 c=texture(tScene,vUv).rgb;if(!(c.r+c.g+c.b<1e4))c=vec3(1.);float d=texture(tDepth,vUv).r;vec4 h=uInv*vec4(vUv*2.-1.,d,1.);vec3 rd=h.xyz/h.w-uCam;float L=length(rd);rd/=L;
+      if(d<1.){float hy=max(0.,h.y/h.w);float T=exp(-L*mix(.00058,.00022,smoothstep(0.,90.,hy))*(1.+uAnalytic*1.2));float R=length(h.xz/h.w-uWall.xy);T*=exp(-smoothstep(uWall.z+10.*(1.-uWall.w),uWall.z+mix(420.,120.,uWall.w),R)*mix(1.7,3.4,uWall.w));c=mix(mix(fogCol(rd),vec3(.60,.36,.20)*.85,uWall.w*.55*smoothstep(uWall.z,uWall.z+80.,R)),c,T);}
       float z=linz(d);vec2 hs=vec2(textureSize(tAir,0));vec2 u=vUv*hs-.5;vec2 b=floor(u),f=u-b;vec4 s=vec4(0.);float w=0.;for(int i=0;i<4;i++){vec2 q=vec2(i&1,i>>1);vec2 uv=(b+q+.5)/hs;float k=mix(1.-f.x,f.x,q.x)*mix(1.-f.y,f.y,q.y)+1e-3;k/=1.+abs(linz(texture(tDepth,uv).r)-z)*(5./(z+3.));s+=texture(tAir,uv)*k;w+=k;}s/=w;
-      o=vec4(c*s.a+s.rgb,1.);}`, { ...this.depthU, uRes: res(), tScene: { value: null }, tAir: { value: null }, uInv: this.inv, uAnalytic: { value: 0 } });
+      o=vec4(c*s.a+s.rgb,1.);}`, { ...this.depthU, uRes: res(), tScene: { value: null }, tAir: { value: null }, uInv: this.inv, uAnalytic: { value: 0 }, uWall: U.uWall });
     this.down = new Pass(`uniform sampler2D tSrc;uniform float uFirst;out vec4 o;vec3 S(vec2 d){vec3 c=texture(tSrc,vUv+d/vec2(textureSize(tSrc,0))).rgb;if(!(c.r+c.g+c.b<1e4))c=vec3(0.);if(uFirst>.5)c=min(c,vec3(40.))/(1.+max(c.r,max(c.g,c.b))*.05);return c;}void main(){vec3 c=S(vec2(0.))*.25+(S(vec2(-1.,-1.))+S(vec2(1.,-1.))+S(vec2(-1.,1.))+S(vec2(1.,1.)))*.125+(S(vec2(-2.,0.))+S(vec2(2.,0.))+S(vec2(0.,-2.))+S(vec2(0.,2.)))*.0625;if(uFirst>.5){float l=max(c.r,max(c.g,c.b));c*=smoothstep(.75,2.4,l)*.9+.05;}o=vec4(c,1.);}`, { tSrc: { value: null }, uFirst: { value: 0 } });
     this.up = new Pass(`uniform sampler2D tSrc;uniform float uK;out vec4 o;void main(){vec2 p=1./vec2(textureSize(tSrc,0));vec3 c=texture(tSrc,vUv).rgb*4.;c+=(texture(tSrc,vUv+vec2(p.x,0.)).rgb+texture(tSrc,vUv-vec2(p.x,0.)).rgb+texture(tSrc,vUv+vec2(0.,p.y)).rgb+texture(tSrc,vUv-vec2(0.,p.y)).rgb)*2.;c+=texture(tSrc,vUv+p).rgb+texture(tSrc,vUv-p).rgb+texture(tSrc,vUv+vec2(p.x,-p.y)).rgb+texture(tSrc,vUv+vec2(-p.x,p.y)).rgb;o=vec4(c/16.*uK,1.);}`, { tSrc: { value: null }, uK: { value: 1 } }, { transparent: true, blending: THREE.AdditiveBlending });
     this.final = new Pass(`uniform sampler2D tSrc;uniform sampler2D tBloom;uniform vec4 uFx; // rush, damage, fade, grit

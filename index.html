@@ -14,7 +14,7 @@
   <div id="pos"><b id="place"></b><span id="laps"></span><span id="clock"></span></div>
   <ol id="board"></ol>
   <canvas id="map" width="360" height="360"></canvas>
-  <div id="gauge"><div id="len"><b></b><span>metres</span></div><div id="surge"><i></i></div><div id="under"><span id="surgeText">Surge</span><span id="grip">Grip<i></i><i></i><i></i></span></div></div>
+  <div id="gauge"><div id="len"><b></b><span>metres</span></div><div id="surge"><i></i></div><div id="under"><span id="surgeText">Surge</span></div></div>
   <button id="slot" aria-label="Use power"><canvas width="120" height="120"></canvas><span id="charges"></span><span id="slotName"></span><kbd>E</kbd></button>
   <div id="mark"><svg viewBox="0 0 60 60"><path d="M30 5 53 48 30 38 7 48Z"/></svg><b></b><span></span></div>
   <div id="alert"></div>
@@ -26,6 +26,7 @@
   <h1>Sandwake</h1>
   <p id="pitch">Ride something enormous. Eat salt, grow long, and let the others crash into you.</p>
   <div id="modes"><button id="goRace" class="go"><b>Race</b><span>Two laps, twelve worms</span></button><button id="goOpen" class="go"><b>Open desert</b><span>No finish line. Get huge.</span></button><button id="goNet" class="go" hidden><b>With friends</b><span>Private room, up to eight</span></button></div>
+  <div id="more"></div>
   <div id="net" hidden>
     <div id="netPick"><button id="netHost" class="go"><b>Host a room</b></button><form id="netJoin"><input id="netCode" aria-label="Room code" placeholder="Room code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="netGo" class="go quiet"><b>Join</b></button></form></div>
     <div id="netRoom" hidden><div id="netHead"><span>Room</span><b id="netBig"></b><button id="netCopy">Copy invite link</button></div><input id="netLink" hidden readonly aria-label="Invite link"><ul id="netList"></ul><p id="netCount"></p><div id="netStart" class="row"><button id="netRace" class="go"><b>Start race</b></button><button id="netOpen" class="go quiet"><b>Start open desert</b></button></div></div>
@@ -34,13 +35,15 @@
   <div id="opts">
     <div class="opt"><label id="lShell">Your worm</label><div id="shells" role="group" aria-labelledby="lShell"></div></div>
     <div class="opt"><label for="name">Rider name</label><input id="name" maxlength="14" autocomplete="off" spellcheck="false"></div>
+    <div class="opt" id="optRiders"><label id="lRiders">Riders on this screen</label><div id="pairs" role="group" aria-labelledby="lRiders"><button aria-pressed="true">One</button><button aria-pressed="false">Two</button></div></div>
     <div class="opt"><label for="quality">Graphics</label><select id="quality"></select></div>
     <div class="opt"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="100"></div>
+    <div class="opt" id="optTwo" hidden><label for="name2">Second rider</label><input id="name2" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Bottom"></div>
   </div>
   <div id="keys"></div>
 </main>
 <section id="end" hidden><h2 id="endTitle"></h2><p id="endText"></p><ol id="endBoard"></ol><p id="endWait" hidden></p><div class="row"><button id="again" class="go"><b>Ride again</b></button><button id="menu" class="go quiet"><b>Main menu</b></button></div></section>
-<section id="pause" hidden><h2>Paused</h2><div class="row"><button id="resume" class="go"><b>Resume</b></button><button id="quit" class="go quiet"><b>Main menu</b></button></div></section>
+<section id="pause" hidden><h2>Paused</h2><div class="row"><button id="resume" class="go"><b>Resume</b></button><button id="quit" class="go quiet"><b>Main menu</b></button><button id="leave" class="go quiet" hidden><b>Back to the studio</b></button></div><div class="opt"><label for="vol2">Volume</label><input id="vol2" type="range" min="0" max="100"></div></section>
 <div id="load"><h1>Sandwake</h1><p id="loadText">Raking the dunes</p><div><i></i></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>

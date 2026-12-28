@@ -7,7 +7,7 @@
     "dev": "vite --open",
     "build": "vite build",
     "preview": "vite preview --open",
-    "test": "node tools/contact.mjs && node tools/netsim.mjs && node tools/soak.mjs",
+    "test": "node tools/contact.mjs && node tools/pace.mjs && node tools/netsim.mjs && node tools/soak.mjs && node tools/modes.mjs",
     "assets": "node tools/bake-all.mjs",
     "start": "node tools/serve.mjs",
     "build:online": "cross-env-shell VITE_ONLINE=1 vite build"

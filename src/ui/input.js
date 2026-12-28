@@ -10,6 +10,11 @@ export class Input {
     const b = document.getElementById('tBoost'); b.addEventListener('pointerdown', e => { this.tb = true; b.classList.add('on'); b.setPointerCapture(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { this.tb = false; b.classList.remove('on'); }); document.getElementById('slot').addEventListener('pointerdown', () => { this.tapUse = 6; }); if (this.touch) this.setTouch();
   }
   setTouch() { this.touch = true; document.body.classList.add('touch'); }
+  /** two people at one keyboard. A lone gamepad goes to the second of them */
+  pair(dt) {
+    const k = this.k, P = [...(navigator.getGamepads?.() || [])].filter(p => p?.connected), pads = P.length > 1 ? P : [null, P[0]], any = l => l.some(c => k.has(c)), S = this.two || (this.two = [0, 0]);
+    return [['KeyA', 'KeyD', ['KeyW', 'ShiftLeft'], ['KeyE', 'Space'], ['KeyQ', 'KeyS']], ['ArrowLeft', 'ArrowRight', ['ArrowUp', 'ShiftRight'], ['Enter', 'NumpadEnter'], ['ArrowDown', 'Slash']]].map(([l, r, up, use, look], i) => { const key = (k.has(r) ? 1 : 0) - (k.has(l) ? 1 : 0), p = pads[i], b = n => p?.buttons[n]?.pressed, a = p?.axes[0] || 0, s = key || (Math.abs(a) > .12 ? a : 0); S[i] += (s - S[i]) * (1 - Math.exp(-dt * (key ? 7 : 16))); return { steer: -S[i], boost: !!(any(up) || b(7) || b(0)), use: !!(any(use) || b(2) || b(1)), look: !!(any(look) || b(4) || b(3)) }; });
+  }
   read(dt) {
     const k = this.k, pad = [...(navigator.getGamepads?.() || [])].find(p => p?.connected); let s = 0, boost = this.boostM || this.tb || k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyW') || k.has('ArrowUp'), use = k.has('KeyE') || k.has('Space') || this.tapUse > 0; if (this.tapUse > 0) this.tapUse--; const key = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
     if (key) s = key; else if (this.last === 'touch' || this.tx) s = this.tx; else if (this.last === 'mouse') { const m = this.mx, d = .04; s = Math.abs(m) < d ? 0 : Math.max(-1, Math.min(1, Math.sign(m) * Math.pow((Math.abs(m) - d) / .52, 1.15))); }

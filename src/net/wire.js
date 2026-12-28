@@ -1,7 +1,7 @@
 // Turns a World into small messages and back. Pure data: tested headless in tools/netsim.mjs.
 import { POWER_KEYS, TICK, SPINE, PATH_CAP } from '../sim/config.js';
 import { wrap } from '../sim/world.js';
-const STATES = ['ride', 'loose', 'gone'], TIMERS = ['gale', 'iron', 'lode', 'burrow', 'stun', 'grace', 'rolling'], r = (v, k) => Math.round(v * k);
+const STATES = ['ride', 'loose', 'gone'], TIMERS = ['gale', 'iron', 'lode', 'burrow', 'stun', 'grace', 'rolling', 'gripT'], r = (v, k) => Math.round(v * k);
 
 /** ack(id) tells each guest which of its own ticks this state corresponds to */
 export function pack(W, ack = () => 0) {

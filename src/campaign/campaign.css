@@ -1,0 +1,28 @@
+/* The campaign's screens. Same palette, type and hexagons as everything else */
+#goStory{background:var(--sun);color:var(--dusk)}#goStory span{color:#5e3b16}#goStory:hover{background:#ffd27a}
+.hexes{display:flex;gap:6px}.hex{width:15px;height:15px;background:#fff0d62e;clip-path:polygon(50% 0,100% 28%,100% 72%,50% 100%,0 72%,0 28%);flex:none}.hex.on{background:var(--sun)}
+
+/* the map */
+#story{position:fixed;inset:0;display:grid;grid-template-columns:minmax(330px,480px) minmax(0,1fr);gap:clamp(20px,5vw,90px);align-items:center;padding:clamp(14px,4vh,48px) clamp(20px,5vw,72px);background:linear-gradient(80deg,#2a1410f5 0,#2a1410d8 46%,#2a141099);overflow-y:auto;touch-action:pan-y}
+#story h2{font-size:clamp(54px,min(8vw,13vh),116px);margin-left:-.03em}#stLeft{display:grid;gap:clamp(8px,1.8vh,18px)}
+#stRides{list-style:none;padding:0;display:grid;gap:1px;margin-left:-12px}#stRides button{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:14px;width:100%;padding:clamp(3px,.75vh,8px) 12px;text-align:left;border-radius:3px}#stRides b{font:800 clamp(22px,3.3vh,30px)/1 var(--stencil);text-align:right;color:var(--dim)}#stRides span{font-weight:600;font-size:clamp(16px,2.2vh,20px)}
+#stRides button:hover{background:#fff0d60f}#stRides button[aria-current=true]{background:#fff0d61f}#stRides button[aria-current=true] b{color:var(--sun)}#stRides button:disabled{cursor:default;opacity:.38;background:none}#stRides button:disabled .hexes{visibility:hidden}
+#stSay{min-height:3.2em;font-size:19px;max-width:27em;color:var(--sand);text-shadow:0 1px 5px #2a1206}#stSay small{display:block;color:var(--dim);font-size:15px;margin-top:3px}
+#stMap{justify-self:center;width:min(78vh,100%);aspect-ratio:1;display:block}
+
+/* before a ride: the cinema bars are up, the desert is waiting */
+#brief{position:fixed;inset:0;display:grid;align-content:end;justify-items:start;gap:10px;padding:0 clamp(24px,7vw,120px) calc(11.5vh + 40px);background:linear-gradient(0deg,#1f0f0bd9 0,#1f0f0b00 66%);cursor:pointer;animation:rise .7s ease-out}#brief small{font-weight:600;font-size:18px;color:var(--sun)}#brief h2{font-size:clamp(60px,10.5vw,150px);margin:0 0 8px -.03em}#brief p{font-size:clamp(18px,1.6vw,24px);line-height:1.35;max-width:32em;text-shadow:0 1px 6px #2a1206}#brief i{position:fixed;right:28px;bottom:calc(11.5vh + 14px);font-style:normal;font-size:15px;color:var(--dim);text-shadow:0 1px 3px #000}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+
+#veil{position:fixed;inset:0;opacity:0;pointer-events:none;background:#0c0605}
+
+/* somebody says something */
+#line{position:fixed;left:50%;bottom:clamp(188px,26vh,270px);transform:translateX(-50%);max-width:min(760px,84vw);text-align:center;font-size:22px;line-height:1.3;text-shadow:0 1px 2px #2a1206,0 0 14px #2a1206aa;opacity:0;transition:opacity .22s;pointer-events:none}#line.on{opacity:1}#line b{font-weight:600;color:var(--salt);margin-right:.55em}
+
+/* after a ride */
+#card{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;gap:18px;padding:0 clamp(24px,8vw,130px);background:linear-gradient(90deg,#1f0f0be6,#1f0f0b73)}#card.dark{background:#0c0605}#card h2{font-size:clamp(56px,9.6vw,136px);max-width:9em}#card p{font-size:clamp(19px,1.7vw,25px);line-height:1.38;max-width:29em}#card p.slow{animation:slow 1.5s ease-out both}#cardMedals{list-style:none;padding:0;display:grid;gap:9px;margin:4px 0 8px}#cardMedals li{display:flex;gap:12px;align-items:center;font-size:18px;color:var(--dim)}#cardMedals li.on{color:var(--sand)}#cardMedals .hex{width:24px;height:24px}#cardMedals li.on .hex{animation:medal .5s cubic-bezier(.2,1.6,.4,1) both}#cardNote{color:var(--sun);font-size:17px!important;font-weight:600}
+@keyframes slow{from{opacity:0}}@keyframes medal{from{transform:scale(0) rotate(-60deg)}}
+#hud.story #board:empty{display:none}
+@media (max-width:900px){#story{grid-template-columns:1fr;align-items:start}#stMap{width:min(60vh,92vw);order:-1;display:none}#line{bottom:158px;font-size:18px}#card h2{font-size:clamp(44px,11vw,90px)}#brief h2{font-size:clamp(46px,12vw,96px)}}
+@media (max-height:620px){#story h2{font-size:44px}#stSay{min-height:0;font-size:16px}#line{bottom:138px;font-size:17px}}
+@media (prefers-reduced-motion:reduce){#brief,#card p.slow,#cardMedals li.on .hex{animation:none}}

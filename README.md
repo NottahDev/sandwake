@@ -1,10 +1,12 @@
 # Sandwake
 
 Third-person desert worm racing for the browser. Ride an armoured worm, eat salt to grow longer and
-faster, and unseat rivals by making them crash into your flank.
+faster, and unseat rivals by letting them crash into your flank.
 
-**To play on your own:** open https://nottahdev.github.io/sandwake/, or download `docs/index.html` and double-click it.
-No install, no server, works offline.
+**To play on your own:** download `docs/index.html` and double-click it. No install, no server, works offline.
+
+**What is in it:** Race and Open desert, a campaign of ten short rides called *The coat*, three modes (Stragglers,
+Runner-up and It), two riders on one screen, and private rooms for up to eight friends in the hosted build.
 
 ## Controls
 
@@ -15,18 +17,36 @@ No install, no server, works offline.
 | Use power | E, Space or right click | X or B | Tap the power icon |
 | Look back | Q | LB or Y | |
 | Zoom / pause | Wheel / Esc | | |
+| Start a campaign ride again | R | | |
+
+**Two at one keyboard.** Top half: A and D steer, W surges, E uses the power, Q looks back. Bottom half: left and right
+arrows steer, right Shift or up surges, Enter uses the power, down looks back. One gamepad goes to the bottom rider, two
+go one each.
 
 ## Rules
 
 - Salt makes you longer. Longer worms are faster but turn wider and are easier to hit.
-- **Glancing contact is a bump.** You have three points of grip; each bump costs one, and the next bump after
-  that throws you off. Grip comes back one point every 14 seconds.
-- **Drive your face into the side of a worm and you are out instantly.** Nose to nose, the heavier worm wins;
-  close weights both lose.
+- **A scrape is a bump.** It breaks one buckle, never more than one every two seconds, and only on the smaller worm. Two the
+  same size: whoever leaned pays.
+- **Your nose in somebody's side is a crash.** It breaks three. Nose to nose, the lighter one crashes; close weights both do.
+- **Six buckles, then the warning, then the fall.** One grows back every 12 seconds.
+- **Rivals are not as well strapped in as you.** They have three, and a crash throws them at once, so the way to unseat
+  them is to let them drive into you.
 - Riding close alongside a rival without touching ("skimming") refills surge quickly. So does big air.
-- Stone pillars and gate obelisks smash if you hit them. It costs a little speed and spills some salt.
+- Stone pillars smash if you hit them. It costs speed and some length. A gate post only costs a moment's speed.
 - **Race**: two laps through ten gates, 12 worms. The next gate burns bright, with lights on the sand leading to it.
   **Open desert**: endless, longest worm leads.
+
+### Three more modes
+
+- **Stragglers.** Twelve riders on the race course, no finish. Every time the leader takes a gate, whoever is last gets
+  eaten. Gate one is free. Fall off and you get back on where you fell, which usually makes you last. Last one riding
+  wins. About a minute and a half.
+- **Runner-up.** Every twenty seconds the ring comes down on the longest worm. Everyone else banks the metres they are
+  carrying. Eight strikes, the last one counts double, most banked wins. So you want to be second. Too long? Hit a stone,
+  or ride into the storm. Just under three minutes.
+- **It.** One rider is It: 455 metres of worm that eats whatever its head touches. Ride close along its side to pull the
+  rider off, and whoever pulled hardest takes over. First to 45 seconds as It wins. One to four minutes.
 
 ### Relics
 
@@ -35,7 +55,7 @@ Pick up a stone relic for a random power. The further back you are, the bigger t
 | Power | What it does |
 |---|---|
 | Gale / Triple Gale | One burst of speed, or three to use when you like |
-| Ironhide | Bumps cost nothing; survives one crash or hit |
+| Ironhide | Bumps cost nothing; takes one crash or hit for you |
 | Lodestone | Salt flies to you |
 | Burrow | Dive under everyone; dodges anything |
 | Thornglass | Leaves a thicket behind your tail |
@@ -62,19 +82,18 @@ Friends need a way to reach that port (same Wi-Fi, or a tunnel).
 npm install
 npm run dev      # live-reloading dev server
 npm run build    # writes dist/index.html, the single-file game (copy it over docs/index.html)
-npm test         # contact rules, simulated network, and bots playing both modes
+npm test         # contact rules, frame pacing, a simulated bad network, long matches, the three modes
 ```
 
 | Folder | What is in it |
 |---|---|
-| `src/sim` | The whole game, with no graphics or browser code. `config.js` has every tuning number. |
+| `src/sim` | The whole game, with no graphics or browser code. `config.js` has every tuning number, `modes.js` the three new modes, `titan.js` how the big one moves. |
+| `src/campaign` | The rides (`rides/01.js` to `11.js`), the script engine, the map, briefings and cards. A ride is a small file of data and hooks. Spoilers. |
 | `src/render` | Three.js/WebGL2 renderer: terrain, worms, riders, cloth, dust, cutscenes, post. |
 | `src/ui`, `src/audio` | Input, HUD, menus, synthesised sound and music. |
 | `src/net`, `server`, `api` | Multiplayer. |
-| `tools` | Model sculptor (`sculpt.c`), texture baker, soak test. `npm run assets` rebuilds models (needs a C compiler). |
+| `tools` | The tests, model sculptor (`sculpt.c`), texture baker. `npm run assets` rebuilds models (needs a C compiler). |
 | `assets` | Baked models and textures. |
-
-Add `?dev&q=high` to the dev URL for a `G` console handle and to skip automatic resolution scaling.
 
 ## How the netcode works
 
@@ -83,7 +102,7 @@ Add `?dev&q=high` to the dev URL for a `G` console handle and to skip automatic 
 - `src/net/wire.js`: packing and unpacking. `src/net/link.js`: WebRTC with relay fallback.
 - `server/rooms.js` is the room server, `server/gate.js` the invite check; `api/room.js` and `middleware.js` run
   them on Vercel, `tools/serve.mjs` runs them anywhere.
-- `npm test` includes a simulated bad network (up to 110 ms each way, 8% loss) and one check per contact rule.
+- `npm test` includes a simulated bad network (up to 110 ms each way, 8% loss) and one staged crash per contact rule.
 
 ## Credits
 

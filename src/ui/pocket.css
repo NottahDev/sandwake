@@ -1,0 +1,3 @@
+/* two bars to touch when there is no Esc to press */
+#tPause{position:fixed;right:18px;top:138px;width:48px;height:48px;border-radius:50%;background:#2a12068c;border:2px solid #fff0d688;display:flex;gap:6px;align-items:center;justify-content:center;pointer-events:auto;touch-action:none}#tPause i{width:5px;height:17px;border-radius:1px;background:var(--sand)}#tPause:active{background:#fff0d644}
+@media(max-height:520px){#tPause{top:104px;width:44px;height:44px}}

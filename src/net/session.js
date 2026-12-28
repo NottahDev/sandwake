@@ -1,7 +1,7 @@
 // Match logic for host and guests. Knows nothing about sockets: a peer is anything with
 // send(obj, reliable) and an id, so the same code runs in the headless network test.
 import { World } from '../sim/world.js';
-import { LIVERIES, TICK } from '../sim/config.js';
+import { LIVERIES, TICK, GRIP } from '../sim/config.js';
 import { pack, apply, applyEvent, applySalt, saltRow } from './wire.js';
 
 export const SEATS = 12, PEOPLE = 8, RATE = 4; // one update every 4 ticks: 15 a second
@@ -16,7 +16,7 @@ export class Host {
   start(mode, match = Math.random() * 1e6 | 0) {
     this.mode = mode; const P = this.people(); P.forEach((p, i) => { p.seat = i; p.seq = 0; p.at = 0; }); const W = this.W = new World({ mode, terrain: this.terrain, match, bots: SEATS - P.length, players: P }); W.saltLog = []; this.out = []; for (const p of this.peers.values()) this.welcome(p); this.match = match; this.lobby(); return W;
   }
-  welcome(p) { const W = this.W; p.send({ t: 'start', mode: W.mode, seat: p.info.seat, roster: W.worms.map(w => [w.name, w.liveryId, w.bot ? 0 : 1]) }, true); const all = []; for (let i = 0; i < W.MAXM; i++) all.push(saltRow(W, i)); for (let i = 0; i < all.length; i += 420) p.send({ t: 'salt', a: all.slice(i, i + 420), n: 1 }, true); p.send({ t: 's', ...pack(W, () => 0) }, true); p.live = true; }
+  welcome(p) { const W = this.W; p.send({ t: 'start', mode: W.mode, seat: p.info.seat, roster: W.worms.map(w => [w.name, w.liveryId, w.bot ? 0 : 1, round(w.pace)]) }, true); const all = []; for (let i = 0; i < W.MAXM; i++) all.push(saltRow(W, i)); for (let i = 0; i < all.length; i += 420) p.send({ t: 'salt', a: all.slice(i, i + 420), n: 1 }, true); p.send({ t: 's', ...pack(W, () => 0) }, true); p.live = true; }
   dropIn(p) { // open desert: take over the smallest bot
     const W = this.W, b = W.worms.filter(w => w.bot && !w.done).sort((a, b) => b.place - a.place)[0]; if (!b) return; p.info.seat = b.id; W.seat(b.id, p.info.name, p.info.livery); W.respawn(b); this.welcome(p); }
   receive(id, m) {
@@ -46,9 +46,9 @@ export class Guest {
     else if (m.t === 'full') this.on.end('That game is full.'); else if (m.t === 'bye') this.on.end('The host ended the game.');
     else if (!W) return; else if (m.t === 'salt') applySalt(W, m.a, true);
     else if (m.t === 's') { this.heard = 0; apply(W, m, { self: this.seat, lag: Math.min(.25, this.rtt / 2000), hist: this.hist }); }
-    else if (m.t === 'e') { applySalt(W, m.a || []); for (const e of m.e || []) { if (e.type === 'roster') { this.name_(W.worms[e.id], [e.name, e.livery, e.human]); this.on.roster?.(e.id); continue; } applyEvent(W, e); W.events.push(e); } }
+    else if (m.t === 'e') { applySalt(W, m.a || []); for (const e of m.e || []) { if (e.type === 'roster') { this.name_(W.worms[e.id], [e.name, e.livery, e.human, e.pace]); this.on.roster?.(e.id); continue; } applyEvent(W, e); W.events.push(e); } }
   }
-  name_(w, [name, livery, human]) { w.name = clean(name); w.liveryId = livery; w.livery = LIVERIES[livery] || LIVERIES[0]; w.bot = human ? null : { t: 0 }; w.auto = null; }
+  name_(w, [name, livery, human, pace = 1]) { w.name = clean(name); w.liveryId = livery; w.livery = LIVERIES[livery] || LIVERIES[0]; w.bot = human ? null : { t: 0 }; w.auto = null; w.full = human ? GRIP.bumps : GRIP.rival; w.pace = pace; } // how many buckles, how quick: the host's numbers, not a guess
   step(inp) { // one tick: predict, remember, report
     const W = this.W, w = W.worms[this.seat]; if (w && !w.done) w.input = { steer: inp.steer || 0, boost: !!inp.boost, use: false }; W.mirror(TICK); if (w) this.hist[W.tick % 256] = { k: W.tick, x: w.x, y: w.y, z: w.z, yaw: w.yaw, b: [...(w.bled || [0, 0, 0, 0])] };
     if (inp.use && !this.wasUse) this.peer.send({ t: 'use' }, true); this.wasUse = !!inp.use; if (W.tick % 3 === 0) this.peer.send({ t: 'i', k: W.tick, s: Math.round((inp.steer || 0) * 100) / 100, b: inp.boost ? 1 : 0 }, false); if (++this.pt % 45 === 1) this.peer.send({ t: 'ping', n: performance.now(), r: Math.round(this.rtt) }, false); this.heard = (this.heard || 0) + 1;

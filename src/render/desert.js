@@ -75,14 +75,16 @@ export class Desert {
   begin() { this.n = 0; this.ln = 0; }
   light(x, z, rad, c, k) { if (this.ln >= this.lightMax || k <= 0) return; const i = this.ln++ * 4, a = this.lA.array, b = this.lB.array; a[i] = x; a[i + 1] = z; a[i + 2] = rad; b[i] = c.x * k; b[i + 1] = c.y * k; b[i + 2] = c.z * k; }
   stamp(x, z, rad, depth, berm, churn, contact, dust) { if (this.n >= this.stampMax) return; const i = this.n++ * 4, a = this.sA.array, b = this.sB.array; a[i] = x; a[i + 1] = z; a[i + 2] = rad; a[i + 3] = depth; b[i] = berm; b[i + 1] = churn; b[i + 2] = contact; b[i + 3] = dust; }
-  fields(r, dt) {
+  /** dt of sand and dust. lamps: the coloured light on the ground too, unless each half of a split screen wants its own */
+  fields(r, dt, lamps = true) {
     const ac = r.autoClear; r.autoClear = false; if (!this.cleared) { const c = r.getClearAlpha(); r.setClearColor(0, 0); for (const t of [this.def, this.dA, this.dB]) { r.setRenderTarget(t); r.clear(); } r.setClearColor(0, c); this.cleared = true; }
     this.stampGeo.instanceCount = this.n; this.sA.clearUpdateRanges(); this.sB.clearUpdateRanges(); this.sA.addUpdateRange(0, this.n * 4); this.sB.addUpdateRange(0, this.n * 4); this.sA.needsUpdate = this.sB.needsUpdate = true;
     this.fade.u.uK.value.set(Math.exp(-dt * .055), Math.exp(-dt * .05), Math.exp(-dt * .11), Math.exp(-dt * 7)); this.fade.render(r, this.def); r.setRenderTarget(this.def); if (this.n) r.render(this.defScene, this.cam);
-    this.lightGeo.instanceCount = this.ln; for (const a of [this.lA, this.lB]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.ln * 4); a.needsUpdate = true; } r.setRenderTarget(this.glow); { const k = r.getClearAlpha(); r.setClearColor(0, 0); r.clear(); r.setClearColor(0, k); } if (this.ln) r.render(this.lightScene, this.cam);
+    if (lamps) this.lamps(r);
     this.acc += dt; if (this.acc > 1 / 45 || dt === 0) { this.drift.u.tPrev.value = this.dA.texture; this.drift.u.uDt.value = Math.min(.08, this.acc); this.drift.render(r, this.dB); for (let i = 0; i < this.n; i++) this.sB.array[i * 4 + 3] *= this.acc; this.sB.addUpdateRange(0, this.n * 4); this.sB.needsUpdate = true; r.setRenderTarget(this.dB); if (this.n) r.render(this.dustScene, this.cam);[this.dA, this.dB] = [this.dB, this.dA]; U.tDust.value = this.dA.texture; this.acc = 0; }
     r.autoClear = ac;
   }
+  lamps(r) { this.lightGeo.instanceCount = this.ln; for (const a of [this.lA, this.lB]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.ln * 4); a.needsUpdate = true; } r.setRenderTarget(this.glow); { const k = r.getClearAlpha(); r.setClearColor(0, 0); r.clear(); r.setClearColor(0, k); } if (this.ln) r.render(this.lightScene, this.cam); }
   update(cam) {
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.m); const e = cam.position; this.mat.uniforms.uEye.value.copy(e); let n = 0; const A = this.node.array, L = this.levels, R = l => this.base * 2 ** l; // l=0 is the finest
     const dist = (x, z, s) => { const dx = Math.max(x - e.x, 0, e.x - x - s), dz = Math.max(z - e.z, 0, e.z - z - s), dy = Math.max(0, e.y - 46); return Math.sqrt(dx * dx + dz * dz + dy * dy); };

@@ -10,7 +10,7 @@ export const WIND = { x: 0.88, z: 0.475 };          // unit vector, direction th
 export const SUN = norm(-0.62, 0.30, -0.72);        // direction *towards* the sun
 export const LAPS = 2;
 export const GATES = 10;
-export const GATE_HALF = 34;       // half width of a race gate
+export const GATE_HALF = 56;       // half width of a race gate: a worm either side of you, and room to be wrong
 
 export const RIDE = {
   base: 36, sizeBonus: 6, boost: 1.62, gale: 1.95, stun: 0.45,
@@ -20,8 +20,16 @@ export const RIDE = {
 export const lenOf = m => Math.min(455, 44 + 3.3 * Math.pow(m, 0.72));
 export const radOf = m => Math.min(8.2, 2.45 + 0.27 * Math.pow(m, 0.45));
 
-// Contact rules. A glancing blow costs a rider one point of grip; steer your face into someone's side and it is over.
-export const GRIP = { bumps: 3, recover: 14, crashAngle: 38, again: .85 };
+// Contact rules. Everything that can shake a person loose comes off one count, the buckles on the saddle. A scrape breaks one, and only on the
+// smaller worm. Your nose into somebody's side breaks `crash` of them. Never from holding on to gone: at nothing left there is a warning, and the
+// next one is the fall. A rival has fewer, and a crash finishes them on the spot, or there would be nobody left to unseat.
+//   bumps, rival: how many a person and a rival can take and still be on. recover: seconds for one to grow back.
+//   again: seconds before the next touch can cost you, so one scrape is one bump. bigger: how much heavier counts as bigger
+export const GRIP = { bumps: 6, rival: 3, crash: 3, recover: 12, crashAngle: 38, again: 2, bigger: 1.15 };
+// Rivals in a race. `quick` and `slow` are the skill of the best and the worst of them, `pace` how much of his speed they ride at: the best and the worst again.
+// `gentle` is what is left of that in the first races anybody ever rides. `lanes` is how far apart the outer two ride. A rival never turns back for a gate, so crossing its line counts for them however wide they were pushed: `wide` metres is most of the desert
+// `temper` is how readily a hot head goes for a person's side when it is there to be hit, `calm` the seconds before it does so again. It is always the hot head who comes off
+export const RIVALS = { quick: 1, slow: .3, pace: [1, .85], gentle: .97, temper: .06, calm: 9, lanes: 60, wide: 500 };
 
 // odds: chance weight when you are leading, mid-pack, and last. Trailing riders get the big stuff.
 export const POWERS = {
@@ -47,5 +55,11 @@ export const LIVERIES = [
   { name: 'Garnet',  shell: '#6a2c2a', hide: '#e0a92f', glow: '#ff5a6e', cloth: '#e9e0cf' },
   { name: 'Basalt',  shell: '#2c2a2f', hide: '#2a7fd0', glow: '#c08bff', cloth: '#3f7f4a' },
   { name: 'Ochre',   shell: '#9a6a2e', hide: '#3fa563', glow: '#5cf0ff', cloth: '#2c3f7a' },
+];
+// the campaign gives you these. They come after the seven above, and no bot ever wears one
+export const EARNED = [
+  { name: 'Harrow',  shell: '#8a7a63', hide: '#6d6a5e', glow: '#ffd79a', cloth: '#d8482b' },
+  { name: 'Ring',    shell: '#e6dcc8', hide: '#b9a8d8', glow: '#9ff3ff', cloth: '#f4ead2' },
+  { name: 'It',      shell: '#7d6650', hide: '#8d4438', glow: '#ffb347', cloth: '#d8482b' },
 ];
 function norm(x, y, z) { const l = Math.hypot(x, y, z); return { x: x / l, y: y / l, z: z / l }; }
