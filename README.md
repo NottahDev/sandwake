@@ -6,7 +6,7 @@ faster, and unseat rivals by letting them crash into your flank.
 **To play on your own:** download `docs/index.html` and double-click it. No install, no server, works offline.
 
 **What is in it:** Race and Open desert, a campaign of ten short rides called *The coat*, three modes (Stragglers,
-Runner-up and It), two riders on one screen, and private rooms for up to eight friends in the hosted build.
+Runner-up and Gobstopper), two riders on one screen, and private rooms for up to eight friends in the hosted build.
 
 ## Controls
 
@@ -45,8 +45,15 @@ go one each.
 - **Runner-up.** Every twenty seconds the ring comes down on the longest worm. Everyone else banks the metres they are
   carrying. Eight strikes, the last one counts double, most banked wins. So you want to be second. Too long? Hit a stone,
   or ride into the storm. Just under three minutes.
-- **It.** One rider is It: 455 metres of worm that eats whatever its head touches. Ride close along its side to pull the
-  rider off, and whoever pulled hardest takes over. First to 45 seconds as It wins. One to four minutes.
+- **Gobstopper.** A piece of the ring came down whole. It is too big to swallow and too good to put down. Six riders start
+  in a circle round it. Bite it and it is in your mouth; to take it off somebody, hit it with your head. First to hold it
+  for thirty seconds wins, and the seconds add up however often you lose it. About two minutes.
+  - Nobody can be hurt. Ride your nose into somebody's side and you go up and over them. Nose to nose, you both bounce.
+  - With your mouth full you are slower, more so the longer you have it, and your surge does not grow back. For the first
+    second or so you are quick and nobody can touch it. If you lose it you are dizzy for a second.
+  - Hit a stone with it in your mouth and you spit it out. The storm at the edge takes it off you and throws it back in.
+  - Everybody is the same size and stays that way. Salt fills your surge. Relics only ever hold a Gale.
+  - Whoever is losing gets hungrier, and a hungry worm rides harder. Rivals are a bit slower and clumsier with it than you.
 
 ### Relics
 
@@ -66,8 +73,9 @@ Pick up a stone relic for a random power. The further back you are, the bigger t
 ## Playing with friends
 
 The hosted build adds **With friends** to the title screen: host a room, send the link, up to eight people, bots
-fill the rest. The host's browser runs the match and friends connect straight to it (WebRTC); if a network blocks
-that, traffic goes through the room server instead. If the host leaves, the match ends.
+fill the rest. Race, Open desert and Gobstopper can be played that way. The host's browser runs the match and friends
+connect straight to it (WebRTC); if a network blocks that, traffic goes through the room server instead. If the host
+leaves, the match ends.
 
 **On Vercel.** Import this repo as a new project (`vercel.json` has the settings) and add one environment variable,
 `INVITE_CODE`, set to any word you like. Without it nobody can get in. Share

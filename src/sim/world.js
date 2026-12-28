@@ -9,7 +9,7 @@ const wrap = a => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a <
 export { wrap };
 
 export class Worm {
-  constructor(id, name, livery, bot) { Object.assign(this, { id, name, livery, bot }); this.px = new Float32Array(PATH_CAP); this.py = new Float32Array(PATH_CAP); this.pz = new Float32Array(PATH_CAP); this.input = { steer: 0, boost: false, use: false }; this.kills = 0; this.best = 0; this.state = 'gone'; this.girth = this.hang = this.pace = 1; this.eats = this.swim = this.out = this.empty = this.tag = false; this.pilot = null; }
+  constructor(id, name, livery, bot) { Object.assign(this, { id, name, livery, bot }); this.px = new Float32Array(PATH_CAP); this.py = new Float32Array(PATH_CAP); this.pz = new Float32Array(PATH_CAP); this.input = { steer: 0, boost: false, use: false }; this.kills = 0; this.best = 0; this.state = 'gone'; this.girth = this.hang = this.pace = 1; this.eats = this.swim = this.out = this.empty = this.tag = this.mouthful = false; this.pilot = null; }
   spawn(w, x, z, yaw, mass) {
     const t = w.terrain; Object.assign(this, { x, z, yaw, yawRate: 0, pitch: 0, vy: 0, grounded: true, air: 0, mass, state: 'ride', stateT: 0, energy: 60, boosting: false, speed: RIDE.base * .6, item: null, gale: 0, iron: 0, lode: 0, burrow: 0, stun: 0, grace: 3.5, skim: 0, carry: 0, depth: 0, streak: 0, streakT: 0, held: false, charges: 0, rolling: 0, grip: 0, gripT: 0, bumpT: 0, hop: 0, sx: 0, sz: 0, hitBy: null });
     this.grip = this.full = this.bot ? GRIP.rival : GRIP.bumps; this.r = radOf(mass) * this.girth; this.len = lenOf(mass); this.y = t.height(x, z) + this.ride(); const fx = Math.sin(yaw), fz = Math.cos(yaw);
@@ -19,11 +19,11 @@ export class Worm {
   get segs() { return Math.min(PATH_CAP - 2, Math.ceil(this.len / SPINE)); }
 }
 
-// rules (sim/modes.js, campaign/rides.js) bend a match from outside. With none, as in Race, Open and every networked
-// game, each hook falls through to exactly what was here before: tools/golden.mjs holds us to that, bit for bit.
+// rules (sim/modes.js, campaign/rides.js) bend a match from outside. With none, as in Race and Open, alone or in a room,
+// each hook falls through to exactly what was here before: tools/golden.mjs holds us to that, bit for bit.
 export class World {
   constructor({ seed = 11, mode = 'race', rules = null, bots = 11, player = null, players = player ? [player] : [], terrain = null, match = 1, gentle = false } = {}) {
-    this.gentle = gentle; this.seed = seed; this.mode = mode; this.rules = rules; this.course = rules ? !!rules.course : mode === 'race'; this.laps = rules?.laps ?? LAPS; this.wait = rules?.wait ?? 5; this.diet = rules?.diet ?? 1; this.reach = rules?.reach ?? GATE_HALF + 14; this.wall = { x: 0, z: 0, r: WORLD_R }; this.tallest = 8.2; this.mark = this.stalk = this.ended = null; this.random = rng(seed * 131); this.terrain = terrain || new Terrain(seed); this.track = this.terrain.track;
+    this.gentle = gentle; this.seed = seed; this.mode = mode; this.rules = rules; this.course = rules ? !!rules.course : mode === 'race'; this.laps = rules?.laps ?? LAPS; this.wait = rules?.wait ?? 5; this.diet = rules?.diet ?? 1; this.reach = rules?.reach ?? GATE_HALF + 14; this.safe = !!rules?.safe; this.wall = { x: 0, z: 0, r: WORLD_R }; this.tallest = 8.2; this.mark = this.stalk = this.ended = null; this.random = rng(seed * 131); this.terrain = terrain || new Terrain(seed); this.track = this.terrain.track;
     this.time = 0; this.tick = 0; this.events = []; this.worms = []; this.phase = (rules?.count ?? this.course) ? 'count' : 'run'; this.count = 3.6; this.finishers = []; this.serial = 0; this.falls = []; this.pikes = []; this.glass = [];
     this.heads = new Int32Array(CN * CN).fill(-1); this.next = new Int32Array(PATH_CAP * 24);
     this.placeRocks(); if (rules?.map) { rules.map(this); this.fence(); } this.random = rng(match * 7919 + 17); // the map is fixed per seed, the match is not
@@ -182,14 +182,15 @@ export class World {
       if (w.eats) { if (!o.eats && !w.grace && !o.grace && !(o.burrow && o.depth > .3)) this.kill(o, w, 'eaten', this.rules?.cine || 'eaten'); return; }
       let nx = w.x - o.px[i], nz = w.z - o.pz[i]; const al = nx * tx + nz * tz, face = i * SPINE < o.r * 1.6; if (!face) { nx -= tx * al; nz -= tz * al; } let q = Math.hypot(nx, nz); if (q < .05) { nx = -tz; nz = tx; if (nx * fx + nz * fz > 0) { nx = -nx; nz = -nz; } q = 1; } nx /= q; nz /= q;
       const into = -(fx * nx + fz * nz), fo = [Math.sin(o.yaw), Math.cos(o.yaw)], his = fo[0] * nx + fo[1] * nz, hard = Math.sin(GRIP.crashAngle * Math.PI / 180);
-      if (!w.grace && !o.grace && !w.done && !o.done) { // whoever is home is in nobody's way
+      if (this.safe) this.knock(w, o, face && into > .55 && his > .55, into > hard, nx, nz);
+      else if (!w.grace && !o.grace && !w.done && !o.done) { // whoever is home is in nobody's way
         if (face && into > .55 && his > .55) { // nose to nose: weight decides
           if (w.iron) this.clang(w); else if (o.iron || w.mass < o.mass * .9) this.crash(w, o, 'head', nx, nz, tx, tz); else if (w.mass <= o.mass * 1.11) { this.crash(w, o, 'head', nx, nz, tx, tz); this.crash(o, w, 'head', -nx, -nz, tx, tz); } if (w.state !== 'ride') return;
         } else if (into > hard) { if (w.iron) this.clang(w); else { this.crash(w, o, 'flank', nx, nz, tx, tz); if (w.state !== 'ride') return; } }
         else if (into > -.25 || face) { // a scrape: the smaller one pays, if it happens anywhere near their saddle. Two the same size, and it is whoever leaned
           this.bump(w, o, nx, nz, w.mass > o.mass * GRIP.bigger); if (w.state !== 'ride') return; if (i * SPINE < o.r * 6 && his > -.3) this.bump(o, w, -nx, -nz, o.mass > w.mass * GRIP.bigger); }
       }
-      if (w.hop) { const up = o.py[i] + Math.sqrt(Math.max(0, c.touch ** 2 - c.flat ** 2)); if (up > w.y) { w.y = w.py[0] = up; w.vy = Math.max(w.vy, 4); w.grounded = false; } } // up the side of them and over
+      if (w.hop) { const up = o.py[i] + Math.sqrt(Math.max(0, c.touch ** 2 - c.flat ** 2)); if (up > w.y && !(this.safe && up > this.terrain.height(w.x, w.z) + 9)) { w.y = w.py[0] = up; w.vy = Math.max(w.vy, 4); w.grounded = false; } } // up the side of them and over. Where everybody does it, only over a back that lies on the sand: six of them climbing each other made a tower of 70 metres
       else { const p = Math.min(c.pen, 26 * dt); w.x += nx * p; w.z += nz * p; } // never let bodies sink into each other
     }
     // riding close along another worm charges you
@@ -210,8 +211,15 @@ export class World {
     if (w.eats) return; const cost = w.bumpT ? 0 : Math.min(w.grip, GRIP.crash); if (w.bot || !cost && !w.bumpT) { this.kill(w, o, how); return; } // still reeling from the last one: over the top for nothing
     if (cost) { w.grip -= cost; w.gripT = GRIP.recover; w.bumpT = GRIP.again; } w.speed *= .7; if (o.r < 10) this.buck(w, 13); else { const s = Math.sin(w.yaw) * tx + Math.cos(w.yaw) * tz < 0 ? -1 : 1; w.yawRate = 7 * wrap(Math.atan2(tx * s + nx * .3, tz * s + nz * .3) - w.yaw); w.sx += nx * 15; w.sz += nz * 15; w.grace = 1.4; } this.emit('bump', { id: w.id, by: o.id, left: w.grip, cost, hard: true, nx, nz, x: w.x, y: w.y, z: w.z });
   }
+  /** where nobody can be hurt: nose to nose and both bounce, nose into a side and you go up and over it, and anything flatter slides along */
+  knock(w, o, noses, steep, nx, nz) {
+    if (w.hop || w.bumpT) return;
+    if (noses) { for (const [a, s] of [[w, 1], [o, -1]]) { a.bumpT = .8; a.sx += nx * s * 24; a.sz += nz * s * 24; a.speed *= .4; a.vy = Math.max(a.vy, 6); a.y += .3; a.grounded = false; } this.emit('bonk', { id: w.id, by: o.id, x: (w.x + o.x) / 2, y: w.y, z: (w.z + o.z) / 2 }); }
+    else if (steep) { w.speed *= .88; this.buck(w, 11); }
+  }
   /** how: flank, head, bump, eaten, sky, storm. cine: which ending the rider gets to watch; left out, they take turns */
   kill(w, by, how, cine = this.rules?.cine) {
+    if (this.safe) return; // not here
     w.state = 'loose'; w.stateT = 0; w.lastMass = w.mass; if (by && by !== w) { by.kills++; by.energy = Math.min(100, by.energy + 25); }
     this.emit('death', { id: w.id, by: by?.id ?? -1, how, x: w.x, y: w.y, z: w.z, yaw: w.yaw, speed: w.speed, vy: w.vy, mass: w.mass, r: w.r, ...(cine && { cine }) });
     const n = Math.min(70, 8 + w.mass / 4 | 0), v = w.mass * .62 / n; for (let i = 0; i < n; i++) { const q = Math.min(w.segs - 1, i / n * w.segs | 0); this.drop(w.px[q] + (this.random() - .5) * w.r * 3, w.pz[q] + (this.random() - .5) * w.r * 3, v); }
@@ -221,11 +229,11 @@ export class World {
 
   salt(dt) {
     const H = this.mheads, N = this.mnext; if (this.tick % 3 === 0) { H.fill(-1); for (let i = 0; i < this.MAXM; i++) { if (this.mt[i] > 0) this.mt[i] = Math.max(0, this.mt[i] - dt * 3); if (!this.mv[i]) continue; const c = cellOf(this.mz[i]) * CN + cellOf(this.mx[i]); N[i] = H[c]; H[c] = i; } if (!this.replica && this.random() < .5) this.regrow(); }
-    for (const w of this.worms) { if (w.state !== 'ride' || w.depth > .5) continue; const grab = w.r * 1.05 + 2.2, pull = w.lode ? 62 : grab * 1.9, x0 = cellOf(w.x - pull), x1 = cellOf(w.x + pull), z0 = cellOf(w.z - pull), z1 = cellOf(w.z + pull); const hx = w.x + Math.sin(w.yaw) * w.r * .6, hz = w.z + Math.cos(w.yaw) * w.r * .6;
+    for (const w of this.worms) { if (w.state !== 'ride' || w.depth > .5 || w.mouthful) continue; const grab = w.r * 1.05 + 2.2, pull = w.lode ? 62 : grab * 1.9, x0 = cellOf(w.x - pull), x1 = cellOf(w.x + pull), z0 = cellOf(w.z - pull), z1 = cellOf(w.z + pull); const hx = w.x + Math.sin(w.yaw) * w.r * .6, hz = w.z + Math.cos(w.yaw) * w.r * .6;
       for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) for (let k = H[j * CN + i]; k >= 0; k = N[k]) { if (!this.mv[k] || this.mt[k] > .3) continue; const dx = hx - this.mx[k], dz = hz - this.mz[k], d = Math.hypot(dx, dz); if (d < grab) { const v = this.mv[k]; this.mv[k] = 0; if (this.replica) { this.ghost.set(k, [v, 1.2]); if (w.id === this.self) { w.streak++; w.streakT = 1.1; this.emit('salt', { id: w.id, v, n: w.streak, x: this.mx[k], y: this.my[k], z: this.mz[k] }); } continue; } if (this.saltLog) this.saltLog.push(k); w.mass += v; w.energy = Math.min(100, w.energy + RIDE.motePower * Math.min(3, v)); w.streak++; w.streakT = 1.1; if (!w.bot) this.emit('salt', { id: w.id, v, n: w.streak, x: this.mx[k], y: this.my[k], z: this.mz[k] }); } else if (d < pull) { const s = Math.min(d, (w.lode ? 78 : 26 + w.speed * .4) * dt * (1.3 - d / pull)); this.mx[k] += dx / d * s; this.mz[k] += dz / d * s; this.my[k] = this.terrain.height(this.mx[k], this.mz[k]) + (w.lode ? 1.4 : .5) * (1 - d / pull); } } }
   }
   regrow() { let n = 0; for (let i = 0; i < this.natural; i++) if (!this.mv[i]) n++; if (n < 24) return; const free = []; for (let i = 0; i < this.natural && free.length < 14; i++) if (!this.mv[i]) free.push(i); const r = this.random, o = this.wall, at = this.rules?.sow?.(this, r), onTrack = r() < .5; let x, z, a = r() * 6.283; if (at) [x, z] = at; else if (onTrack) { const p = this.track.pts[r() * this.track.pts.length | 0]; x = p[0] + (r() - .5) * 60; z = p[1] + (r() - .5) * 60; } else { const q = r() * 6.283, d = Math.sqrt(r()) * (o.r - 60); x = o.x + Math.cos(q) * d; z = o.z + Math.sin(q) * d; } const b = (r() - .5) * .3; for (const i of free) { x += Math.cos(a) * 5.5; z += Math.sin(a) * 5.5; a += b; if (Math.hypot(x - o.x, z - o.z) > o.r - 12) break; this.setMote(i, x, z, r() < .12 ? 3 : 1, 1.2); } }
-  pads(dt) { for (const p of this.powers) { if (p.t > 0) { p.t -= dt; continue; } for (const w of this.worms) if (w.state === 'ride' && w.depth < .5 && !w.item && !w.eats && Math.hypot(w.x - p.x, w.z - p.z) < w.r + 4.5 && Math.abs(w.y - p.y) < 14) { w.item = this.draw(w); w.charges = w.item === 'gale3' ? 3 : 0; w.rolling = 1; p.t = 5; this.emit('power', { id: w.id, kind: w.item, pad: this.powers.indexOf(p), x: p.x, y: p.y, z: p.z }); break; } } }
+  pads(dt) { for (const p of this.powers) { if (p.t > 0) { p.t -= dt; continue; } for (const w of this.worms) if (w.state === 'ride' && w.depth < .5 && !w.item && !w.eats && !w.mouthful && Math.hypot(w.x - p.x, w.z - p.z) < w.r + 4.5 && Math.abs(w.y - p.y) < 14) { w.item = this.draw(w); w.charges = w.item === 'gale3' ? 3 : 0; w.rolling = this.rules?.spin ?? 1; p.t = 5; this.emit('power', { id: w.id, kind: w.item, pad: this.powers.indexOf(p), x: p.x, y: p.y, z: p.z }); break; } } }
 
   race() {
     for (const w of this.worms) { if (w.state !== 'ride' || w.done) continue; const g = this.track.gates[w.gate], dx = w.x - g.x, dz = w.z - g.z, along = dx * g.dx + dz * g.dz, side = dx * -g.dz + dz * g.dx; const prev = this.track.gates[(w.gate + GATES - 1) % GATES], seg = Math.hypot(g.x - prev.x, g.z - prev.z);
@@ -242,6 +250,6 @@ export class World {
     for (const [k, g] of this.ghost) if ((g[1] -= dt) <= 0) { this.mv[k] = g[0]; this.ghost.delete(k); }
     for (const f of this.falls) { f.t += dt; const o = this.worms[f.target]; if (f.t < f.T - .55 && o.state === 'ride') { const k = 1 - Math.exp(-dt * 9), a = o.speed * .52; f.x += (o.x + Math.sin(o.yaw) * a - f.x) * k; f.z += (o.z + Math.cos(o.yaw) * a - f.z) * k; } }
     for (const p of this.pikes) { const o = this.worms[p.target]; p.t += dt; if (o) { const want = wrap(Math.atan2(o.x - p.x, o.z - p.z) - p.yaw); p.yaw = wrap(p.yaw + Math.max(-3 * dt, Math.min(3 * dt, want))); } p.x += Math.sin(p.yaw) * 82 * dt; p.z += Math.cos(p.yaw) * 82 * dt; }
-    for (const g of this.glass) g.t += dt; for (const q of this.rocks) if (q.up < 1 && !this.stones.has(q.i)) q.up = Math.min(1, q.up + dt / 3); for (const p of this.powers) if (p.t > 0) p.t -= dt; this.salt(dt);
+    for (const g of this.glass) g.t += dt; for (const q of this.rocks) if (q.up < 1 && !this.stones.has(q.i)) q.up = Math.min(1, q.up + dt / 3); for (const p of this.powers) if (p.t > 0) p.t -= dt; this.salt(dt); this.rules?.mirror?.(this, dt);
   }
 }

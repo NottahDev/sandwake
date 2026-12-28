@@ -8,7 +8,7 @@ export function pack(W, ack = () => 0) {
   return {
     k: W.tick, p: W.phase === 'count' ? r(W.count, 100) : 0, tm: r(W.time, 100), rt: r(W.runT || 0, 100),
     w: W.worms.map(w => { let mask = 0; const t = []; TIMERS.forEach((n, i) => { if (w[n] > 0) { mask |= 1 << i; t.push(r(w[n], 20)); } }); return [STATES.indexOf(w.state), r(w.x, 20), r(w.y, 20), r(w.z, 20), r(w.yaw, 1000), r(w.vy, 10), r(w.mass, 10), r(w.speed, 10), r(w.energy, 1), (w.boosting ? 1 : 0) | (w.grounded ? 2 : 0) | (w.skim > .5 ? 4 : 0) | (w.input.boost ? 8 : 0), r(w.input.steer || 0, 50), r(w.depth, 100), w.item ? POWER_KEYS.indexOf(w.item) + 1 : 0, w.charges, w.grip, w.lap, w.gate, w.done, w.place || 0, w.kills, ack(w.id), mask, ...t]; }),
-    f: W.falls.map(f => [f.n, f.target, r(f.x, 10), r(f.z, 10), r(f.t, 100), f.by]), i: W.pikes.map(p => [p.n, p.target, r(p.x, 10), r(p.z, 10), r(p.yaw, 100), r(p.t, 50), p.by]), g: W.glass.map(g => [g.n, r(g.x, 10), r(g.z, 10), r(g.t, 20), g.by]), d: W.rocks.filter(q => q.up < 1 && q.down > 0).map(q => q.i),
+    f: W.falls.map(f => [f.n, f.target, r(f.x, 10), r(f.z, 10), r(f.t, 100), f.by]), i: W.pikes.map(p => [p.n, p.target, r(p.x, 10), r(p.z, 10), r(p.yaw, 100), r(p.t, 50), p.by]), g: W.glass.map(g => [g.n, r(g.x, 10), r(g.z, 10), r(g.t, 20), g.by]), d: W.rocks.filter(q => q.up < 1 && q.down > 0).map(q => q.i), ...(W.rules?.pack && { x: W.rules.pack(W) }),
   };
 }
 /** opts.self: this guest's worm id. opts.lag: one-way delay, seconds. opts.hist: ring buffer of own past states */
@@ -26,7 +26,7 @@ export function apply(W, s, { self, lag, hist }) {
   });
   W.order = [...W.worms].sort((a, b) => a.place - b.place);
   const keep = (list, rows, make, fix) => rows.map(d => { const o = list.find(q => q.n === d[0]); if (o) { fix?.(o, d); return o; } return make(d); }); const by = d => d[d.length - 1];
-  W.falls = keep(W.falls, s.f, d => ({ n: d[0], target: d[1], x: d[2] / 10, z: d[3] / 10, t: d[4] / 100 + lag, T: 3.6, by: by(d) }), (o, d) => { o.target = d[1]; }); W.pikes = keep(W.pikes, s.i, d => ({ n: d[0], target: d[1], x: d[2] / 10, z: d[3] / 10, yaw: d[4] / 100, t: d[5] / 50, d: 99, by: by(d) }), (o, d) => { const a = d[4] / 100, x = d[2] / 10 + Math.sin(a) * 82 * lag, z = d[3] / 10 + Math.cos(a) * 82 * lag; o.target = d[1]; o.x += (x - o.x) * .35; o.z += (z - o.z) * .35; }); W.glass = keep(W.glass, s.g, d => ({ n: d[0], x: d[1] / 10, z: d[2] / 10, y: W.terrain.height(d[1] / 10, d[2] / 10), t: d[3] / 20, by: by(d) })); W.stones = new Set(s.d);
+  W.falls = keep(W.falls, s.f, d => ({ n: d[0], target: d[1], x: d[2] / 10, z: d[3] / 10, t: d[4] / 100 + lag, T: 3.6, by: by(d) }), (o, d) => { o.target = d[1]; }); W.pikes = keep(W.pikes, s.i, d => ({ n: d[0], target: d[1], x: d[2] / 10, z: d[3] / 10, yaw: d[4] / 100, t: d[5] / 50, d: 99, by: by(d) }), (o, d) => { const a = d[4] / 100, x = d[2] / 10 + Math.sin(a) * 82 * lag, z = d[3] / 10 + Math.cos(a) * 82 * lag; o.target = d[1]; o.x += (x - o.x) * .35; o.z += (z - o.z) * .35; }); W.glass = keep(W.glass, s.g, d => ({ n: d[0], x: d[1] / 10, z: d[2] / 10, y: W.terrain.height(d[1] / 10, d[2] / 10), t: d[3] / 20, by: by(d) })); W.stones = new Set(s.d); if (s.x) W.rules?.unpack?.(W, s.x, lag);
   return true;
 }
 export const saltRow = (W, i) => [i, r(W.mx[i], 10), r(W.mz[i], 10), r(W.mv[i], 10)];

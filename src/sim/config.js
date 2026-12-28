@@ -31,6 +31,14 @@ export const GRIP = { bumps: 6, rival: 3, crash: 3, recover: 12, crashAngle: 38,
 // `temper` is how readily a hot head goes for a person's side when it is there to be hit, `calm` the seconds before it does so again. It is always the hot head who comes off
 export const RIVALS = { quick: 1, slow: .3, pace: [1, .85], gentle: .97, temper: .06, calm: 9, lanes: 60, wide: 500 };
 
+// The orb, in the one mode that has it. Where there are two numbers, the first is a person's and the second a rival's: this one is played against people you know, and it is on your side.
+//   r: how big it is. held: how far in front of the head point a worm of radius r has it, along where the head is looking: it rests against the back of the jaws, so a fat worm has it deeper than a thin one. The picture is drawn from the same line
+//   need: seconds with it that win. kind: metres of help when a head goes for it. mass: everybody is this heavy and stays so, or there would be a wall of worm in front of every mouth. rival: how much of your pace they ride at
+//   kick, calm: how much faster a new mouth is, and for how many seconds nobody can touch it. slow: what is left of your pace after that. heavy: what is left `tire` seconds in. wind: the least surge you have when you bite, and it does not grow back until you lose it
+//   daze: how long whoever lost it rides at `dizzy` of their pace. shut: how long before they can bite again. hungry: how much harder a worm rides after `starve` seconds without it, when it is `behind` seconds behind whoever leads
+//   spit: how fast it flies when a stone knocks it out of you. lean: how hard a loose one pulls towards the nearest mouth. after: how many rivals are after it at once
+export const ORB = { r: 5, held: r => ORB.r - .62 * r, need: 30, kind: [5, .5], mass: 12, rival: .93, kick: [1.45, 1.3], calm: [1.2, .8], slow: [.95, .92], heavy: [.82, .74], tire: 12, wind: 45, daze: 1, dizzy: .5, shut: 2, hungry: [.36, .14], starve: 17, behind: 12, spit: 26, gulp: [.7, 2.6], lean: 45, after: 3 };
+
 // odds: chance weight when you are leading, mid-pack, and last. Trailing riders get the big stuff.
 export const POWERS = {
   gale:     { name: 'Gale',        time: 3.4, odds: [1, 3, 2],     hint: 'A burst of free speed' },

@@ -21,7 +21,7 @@ function decide(W, w, b) {
       if (mouth) { const al = along(x, z); if (was < 0 && al >= 0 && beside(x, z) > GATE_HALF - w.r) cost += 4 * near; was = al; }
       let hit = 0; W.near(x, z, w.r + 13 + (W.tallest - 8.2), w.id, (o, i, dd) => { if (o.id === b.mad) return; const c = w.r + o.r + 2.2; if (dd < c) { const under = o.py[i] - w.y > o.r + w.r; if (!under) hit = Math.max(hit, 1 + (1 - dd / c)); } else if (dd < c + 5) hit = Math.max(hit, .25); });
       for (const o of noses) { const t = d / Math.max(20, w.speed) * o.speed; if (Math.hypot(o.x + Math.sin(o.yaw) * t - x, o.z + Math.cos(o.yaw) * t - z) < w.r + o.r + 8) hit = Math.max(hit, .7); }
-      if (hit && W.random() < .72 + .28 * b.skill) cost += hit * near * near * 9;
+      if (hit && W.random() < .72 + .28 * b.skill) cost += hit * near * near * (W.safe ? 3 : 9);
       for (const p of W.pillars) { const c = p.r + w.r + 3; const dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz < c * c) cost += near * (p.stone.up < .6 ? 0 : p.stone.s > 15 ? 2.6 : 1.2); }
       const O = W.wall, R = Math.hypot(x - O.x, z - O.z); if (R > O.r - 25) cost += near * (R - O.r + 30) * .12; }
     if (f === 0) danger0 = cost; if (W.course && b.way !== undefined) cost += 8 * Math.max(0, Math.abs(wrap(w.yaw + f - b.way)) - 1.05); /* boxed in is no reason to face the other way: sit it out beside them */ const s = Math.cos(wrap(w.yaw + f - toGoal)) * 1.9 - cost - Math.abs(f) * .12 + (W.random() - .5) * .5 * (1 - b.skill); if (s > best) { best = s; ang = f; }

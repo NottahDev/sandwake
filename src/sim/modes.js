@@ -1,12 +1,11 @@
 // Ways to lose that are not a race. Each mode is a set of rules for World: world.js lists the hooks, this file is the rules.
 // No DOM and no drawing in here either. A mode says things by emitting `note`, and main.js decides where they go.
-import { GATES, RIDE, SPINE } from './config.js';
+import { GATES, RIDE, ORB, POWER_KEYS } from './config.js';
+import { aim, feet, roles } from './mouths.js';
 export const ord = n => ['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, some = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`, WORDS = ['Nobody', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 /** a rider nobody has named is called You, and you are, you were */
 const said = (w, a, b) => `${w.name} ${w.name === 'You' ? b : a}`, whom = w => w.name === 'You' ? 'you' : w.name;
-/** a body this size does not fold over a dune crest: lay it along the sand the way it would lie if it had ridden there */
-function drape(w) { const p = w.py.slice(), n = p.length; for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let k = Math.max(0, i - 14); k <= Math.min(n - 1, i + 14); k++) { s += p[k]; c++; } w.py[i] = s / c; } }
 /** deal bot skill evenly between a and b, so every match has its aces and its stragglers */
 function deal(W, a, b) { const B = W.worms.filter(w => w.bot), s = B.map((_, i) => a + (b - a) * (B.length > 1 ? i / (B.length - 1) : 1)); for (let i = s.length - 1; i > 0; i--) { const j = W.random() * (i + 1) | 0; [s[i], s[j]] = [s[j], s[i]]; } B.forEach((w, i) => { w.bot.skill = s[i]; }); }
 
@@ -115,66 +114,98 @@ class RunnerUp {
   }
 }
 
-// ---------- It: one of you is enormous. Take it off them ----------
-const RANGE = 13, PEEL = 9, MEAL = 14; // metres from its hide that count as holding on, what each rider pulls loose a second, and what a mouthful gives back
-class It {
-  constructor() { this.id = 'it'; this.count = true; this.respawns = true; this.wait = 3; this.cine = 'thrown'; this.salt = 1000; this.odds = { ringfall: [0, 0, 0], iron: [1, 1, 1], lode: [.4, .4, .4] }; this.R = 600; this.need = 45; this.it = null; this.hold = 100; this.reigns = 0; this.sort = (a, b) => b.kept - a.kept || b.pulled - a.pulled || a.id - b.id; }
-  map(W) { W.wall.r = this.R; }
+// ---------- Gobstopper: one orb, too big to swallow and too good to put down. Hit it with your head and it is yours ----------
+const HILLS = new WeakMap();
+/** where to put it: the highest place that everybody waiting D metres away can see over the dunes */
+function hill(T, D) {
+  if (HILLS.has(T)) return HILLS.get(T); let best = null, bs = -1e9;
+  for (let z = -320; z <= 320; z += 40) for (let x = -320; x <= 320; x += 40) { let see = 0, sum = 0; const top = T.height(x, z) + ORB.r + 2; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, X = x + Math.cos(a) * D, Z = z + Math.sin(a) * D, g = T.height(X, Z), eye = g + 6; sum += g; see++; for (let k = .06; k < .96; k += .04) if (T.height(X + (x - X) * k, Z + (z - Z) * k) > eye + (top - eye) * k) { see--; break; } } const s = see * 1.7 + top - sum / 12; if (s > bs) { bs = s; best = [x, z]; } }
+  HILLS.set(T, best); return best;
+}
+class Gobstopper {
+  constructor(n = MODES.orb.riders) {
+    this.n = n; this.id = 'orb'; this.safe = this.count = this.respawns = true; this.strap = false; /* nothing to hold on for */ this.spin = .05; /* and nothing for the relic wheel to choose from */ this.wait = 3; this.salt = 620; this.R = 340; this.D = 130; this.need = ORB.need; this.sort = (a, b) => b.kept - a.kept || a.id - b.id;
+    this.odds = Object.fromEntries(POWER_KEYS.map(k => [k, k === 'gale' ? [1, 1, 1] : [0, 0, 0]])); // relics hold one thing, a burst of speed. The orb is enough to think about
+    this.orb = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: ORB.r, id: -1, last: -1, t: 0, pin: true, bot: 0 }; // id: whose mouth it is in, or nobody's. last: who had it before. t: seconds since that changed. pin: nobody has touched it yet. bot: 1 when it is a rival's mouth. won: seconds since the round was
+  }
+  /** where rider i of n starts: a ring, everybody looking at it */
+  start(i, n) { const a = i / n * 6.283 + .3, [x, z] = this.at; return { x: x + Math.cos(a) * this.D, z: z + Math.sin(a) * this.D, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) }; }
+  /** a small round desert with a hill in the middle, and stones to run into anywhere but on the way there */
+  map(W) {
+    const r = W.random, [X, Z] = this.at = hill(W.terrain, this.D); Object.assign(W.wall, { x: X, z: Z, r: this.R }); const off = (x, z) => Math.hypot(x - X, z - Z), clear = (x, z, s) => { if (off(x, z) < s + 42) return false; for (let i = 0; i < this.n; i++) { const a = i / this.n * 6.283 + .3, u = (x - X) * Math.cos(a) + (z - Z) * Math.sin(a), v = Math.abs((z - Z) * Math.cos(a) - (x - X) * Math.sin(a)); if (u > 0 && u < this.D + 90 && v < s + 18) return false; } return true; };
+    W.rocks = W.rocks.filter(q => q.kind !== 'pylon' && off(q.x, q.z) < this.R - 30 && clear(q.x, q.z, q.s)); for (let g = 0; W.rocks.length < 17 && g < 3000; g++) { const a = r() * 6.283, d = Math.sqrt(r()) * (this.R - 40), x = X + Math.cos(a) * d, z = Z + Math.sin(a) * d, big = r() < .35, s = big ? 16 + 6 * r() : 7 + 6 * r(); if (!clear(x, z, s) || W.rocks.some(q => Math.hypot(q.x - x, q.z - z) < q.s + s + 48)) continue; W.rocks.push({ x, z, s, kind: r() * 2 | 0, yaw: r() * 6.283, y: W.terrain.height(x, z) - s * .1 }); }
+  }
+  sow(W, r) { const a = r() * 6.283, d = Math.sqrt(r()) * (this.R - 30); return [this.at[0] + Math.cos(a) * d, this.at[1] + Math.sin(a) * d]; }
   setup(W) {
-    const n = W.worms.length, P = W.worms.filter(w => !w.bot), first = P.length ? P[W.random() * P.length | 0] : W.worms[0]; W.worms.forEach(w => { w.kept = 0; w.peel = w.pulled = 0; w.fed = 0; if (w.bot) { w.bot.nerve = W.random(); w.bot.skill = .6 + .4 * W.random(); w.bot.rage = 0; } w.pace = 1.05; w.told = w !== first; }); // whoever is not It has just been told what to do about it
-    let k = 0; for (const w of W.worms) { if (w === first) w.spawn(W, -120, 0, Math.PI / 2, 900); else { const a = k++ / (n - 1) * 6.283, d = 300 + 60 * (k % 3); w.spawn(W, Math.cos(a) * d + 60, Math.sin(a) * d, Math.atan2(-Math.cos(a), -Math.sin(a)) + .5, 24 + 40 * W.random()); } w.speed = 0; w.grace = 5; } this.crown(W, first); first.spawn(W, -120, 0, Math.PI / 2, 900); drape(first); first.speed = 0; first.item = 'burrow'; this.hold = 70; W.events.length = 0; // whoever starts with it did nothing to deserve it
+    const n = W.worms.length, P = W.worms.filter(w => !w.bot), B = W.worms.filter(w => w.bot), ring = []; P.forEach((w, i) => { ring[Math.round(i * n / P.length)] = w; }); for (let i = 0; i < n; i++) ring[i] = ring[i] || B.shift(); deal(W, .5, 1); // two people start opposite each other, with it in between
+    ring.forEach((w, i) => { const q = this.start(i, n); w.spawn(W, q.x, q.z, q.yaw, ORB.mass); w.speed = 0; w.kept = w.run = w.long = w.took = w.without = 0; w.mouthful = w.told = false; });
+    const o = this.orb; [o.x, o.z] = this.at; o.y = W.terrain.height(o.x, o.z) + o.r * .86; W.powers = Array.from({ length: 6 }, (_, i) => { const a = (i + .5) / 6 * 6.283 + .3; return W.pad(o.x + Math.cos(a) * 205, o.z + Math.sin(a) * 205); });
   }
-  /** somebody new is It. It takes them three seconds to grow into it, and nobody nearby can be hurt while they do */
-  crown(W, w) {
-    const old = this.it; if (old) { old.girth = 1; old.eats = false; old.pace = 1.05; } w.pace = .86; this.it = w; this.hold = 100; this.calm = 3.2; this.dive = 0; this.reigns++; this.warned = false; w.girth = 1.85; w.eats = true; w.energy = 100; w.item = null; w.charges = 0; w.grace = 2.6; w.stun = w.burrow = 0;
-    for (const q of W.worms) { q.peel = 0; if (q !== w && q.state === 'ride' && Math.hypot(q.x - w.x, q.z - w.z) < 110) { q.stun = Math.max(q.stun, 1.1); q.grace = Math.max(q.grace, 3); } } W.emit('it', { id: w.id, from: old ? old.id : -1, x: w.x, y: w.y, z: w.z });
-    if (old) { W.emit('note', { id: w.id, big: "You're it", toast: 'Eat them', small: 'Everyone will want it back.', sound: ['roar', 1.1, 44, 2.4], slow: 1.1 }); W.emit('note', { feed: `${w.name} took it off ${whom(old)}` }); }
-  }
-  /** metres of air between a rider and its hide. The first fifth does not count: that is the end with the mouth */
-  gap(it, q) { let g = 1e9; const n = it.segs; for (let i = Math.round(n * .2); i < n; i += 3) { const t = Math.min(1, .25 + (n - i) * SPINE / (it.r * 4.5)); const d = Math.hypot(it.px[i] - q.x, it.pz[i] - q.z) - it.r * t; if (d < g) { g = d; q.grab = i; } } return g - q.r; }
+  place(W, w) { const q = this.start(w.id, W.worms.length); return { ...q, mass: ORB.mass }; }
+  /** metres of air between a head and the orb, less a little kindness */
+  gap(w) { const o = this.orb, h = w.r * .8; return Math.hypot(w.x - Math.sin(w.yaw) * h - o.x, w.z - Math.cos(w.yaw) * h - o.z, (w.y - o.y) * .6) - o.r - w.r * 1.1 - ORB.kind[w.bot ? 1 : 0]; }
+  /** who may bite: not whoever has it, nobody at all for a moment after it changes mouths, and whoever just lost it not for a moment longer */
+  may(w) { const o = this.orb; return w.id !== o.id && w.state === 'ride' && !(o.id >= 0 && o.t < ORB.calm[o.bot]) && !(w.id === o.last && o.t < ORB.shut); }
   step(W, dt) {
-    if (W.ended || W.phase === 'count') return; if (this.it.state !== 'ride') { const b = this.next(W); if (b) this.crown(W, b); return; } const it = this.it; it.mass = 900; it.kept += dt; this.calm = Math.max(0, this.calm - dt); if (!it.item && !it.burrow && (this.dive -= dt) <= 0) { it.item = 'burrow'; it.rolling = 0; this.dive = 12; }
-    for (const e of W.events) if (e.type === 'death' && e.by === it.id && e.how === 'eaten') { this.hold = Math.min(100, this.hold + MEAL); it.fed++; }
-    for (const q of W.worms) if (!q.bot && q !== it && q.state === 'ride' && !q.told) { q.told = true; W.emit('note', { id: q.id, toast: 'Take it back', small: 'Ride close along its side to pull the rider off. Keep away from the mouth.', ms: 5200 }); }
-    this.on = 0; for (const q of W.worms) { q.peeling = false; if (q === it || q.state !== 'ride' || this.calm || it.depth > .4 || q.depth > .4) continue; if (this.gap(it, q) < RANGE) { q.peeling = true; q.peel += PEEL * dt; q.pulled += PEEL * dt; this.hold -= PEEL * dt; q.mass += 2.4 * dt; this.on++; if (!q.bot && (q.tug = (q.tug || 0) - dt) <= 0) { q.tug = .26; W.emit('note', { id: q.id, sound: ['tone', 300 + 7 * q.peel, .09, .05, 'triangle'] }); } } }
-    if (this.on && !it.bot && (it.tug = (it.tug || 0) - dt) <= 0) { it.tug = .3 + this.hold * .006; W.emit('note', { id: it.id, sound: ['thud', .5 - this.hold * .003, 52] }); }
-    const left = this.need - it.kept; if (left < 10 && !this.calm && !this.warned) { this.warned = true; for (const q of W.worms) if (!q.bot) W.emit('note', q === it ? { id: q.id, toast: 'Ten more seconds', small: 'Do not let go.' } : { id: q.id, toast: `${it.name} needs ${Math.ceil(left)} more seconds`, small: 'Somebody had better do something.' }); }
-    if (left < 5 && Math.ceil(left) !== this.said) { this.said = Math.ceil(left); if (left > 0) W.emit('note', { big: this.said, sound: ['count', 1] }); }
-    if (left <= 0) { W.ended = { hold: 4, id: it.id }; W.emit('note', { id: it.id, big: 'You keep it', slow: 1.4 }); W.emit('note', { feed: `${said(it, 'is', 'are')} It for good` }); return; }
-    if (this.hold <= 0) { const b = this.next(W); if (!b) { this.hold = 6; return; } W.kill(it, b, 'peeled', 'thrown'); this.crown(W, b); }
+    if (W.phase === 'count') return; const o = this.orb; o.t += dt; if (W.ended) { const a = o.won || 0, b = o.won = a + dt, [snap, down] = ORB.gulp; if (a < snap && b >= snap) W.emit('note', { sound: ['gulp', 1] }); if (a < down && b >= down) { W.emit('note', { id: W.ended.id, big: 'Good worm' }); W.emit('note', { sound: ['purr', .9] }); } } if ((this.call = (this.call || 0) - dt) <= 0) { this.call = .4; for (const w of W.worms) if (w.bot && w.bot.nerve === undefined) { w.bot.nerve = W.random(); w.bot.rage = 0; } roles(W, o, ORB.after); } let c = W.worms[o.id];
+    if (c && !W.ended) { const hit = W.events.some(e => e.id === c.id && (e.type === 'break' || e.type === 'hit')); if (hit || c.storm > .25) { this.drop(W, c, !hit); c = null; } }
+    if (c) this.hold(W, c); else if (!o.pin) this.roll(W, dt);
+    if (!W.ended) { let b = null, bd = 0; for (const w of W.worms) if (this.may(w)) { const d = this.gap(w); if (d < bd) { bd = d; b = w; } } if (b) { this.take(W, b); c = b; } }
+    this.pace(W); for (const w of W.worms) { w.mass = ORB.mass; w.without = w === c ? 0 : w.without + dt; } /* salt is surge here, and nothing else */ if (!c || W.ended) return;
+    c.energy = this.fuel = Math.min(this.fuel, c.energy); c.kept += dt; c.run += dt; c.long = Math.max(c.long, c.run);
+    const left = this.need - c.kept; if (left <= 0) { W.ended = { hold: 4.5, id: c.id }; W.emit('note', { id: c.id, slow: 1.4 }); for (const q of W.worms) if (!q.bot && q !== c) W.emit('note', { id: q.id, toast: `${said(c, 'keeps', 'keep')} it`, small: q.took ? `You had it for ${some(Math.max(1, Math.floor(q.kept)), 'second')}` : 'You never got a tooth in it', ms: 4200 }); return; }
+    if (left < 5 && Math.ceil(left) !== this.said) { this.said = Math.ceil(left); W.emit('note', { big: this.said, sound: ['count', 1] }); }
   }
-  /** whoever has pulled the hardest this time round */
-  next(W) { let b = null; for (const q of W.worms) if (q !== this.it && q.state === 'ride' && (!b || q.peel > b.peel)) b = q; return b; }
-  star() { return this.it; }
-  /** the nearest rider in front of you, for whoever is It */
-  meal(W, w) { let t = null, bs = 1e9; for (const o of W.worms) if (o !== w && o.state === 'ride' && o.grace < .5) { const dx = o.x - w.x, dz = o.z - w.z, d = Math.hypot(dx, dz) || 1, s = d * (1.6 - (dx * Math.sin(w.yaw) + dz * Math.cos(w.yaw)) / d); if (s < bs) { bs = s; t = { id: o.id, up: o.r * 2 + 4, name: o.name, sub: `${Math.round(d)} m` }; } } return t; }
-  place(W, w) { W.place(w); return { x: w.x, z: w.z, yaw: w.yaw, mass: 26 }; }
-  /** is it coming for this one? 0 no, 1 the mouth is open and you are in front of it */
-  threat(w) { const it = this.it; if (!it || it === w || it.state !== 'ride') return 0; const dx = w.x - it.x, dz = w.z - it.z, d = Math.hypot(dx, dz) || 1, c = (dx * Math.sin(it.yaw) + dz * Math.cos(it.yaw)) / d; return c < .55 ? 0 : clamp(1.25 - d / 170, 0, 1) * clamp((c - .55) * 3, 0, 1); }
-  dread(W, me) { const it = this.it; if (!it || it === me || W.ended) return 0; return Math.max(this.threat(me), .4 * clamp(1 - Math.hypot(it.x - me.x, it.z - me.z) / 220, 0, 1)); }
-  goal(W, w, b) {
-    const it = this.it; if (!it || it.state !== 'ride') return null; const sx = Math.sin(w.yaw), sz = Math.cos(w.yaw);
-    if (w === it) { let t = null, bs = 1e9; for (const o of W.worms) { if (o === w || o.state !== 'ride' || o.grace > .5) continue; const dx = o.x - w.x, dz = o.z - w.z, d = Math.hypot(dx, dz) || 1, c = (dx * sx + dz * sz) / d, s = d * (1.7 - c) - (b.prey === o.id ? 40 : 0); if (s < bs) { bs = s; t = o; } } if (!t) return null; b.prey = t.id; const d = Math.hypot(t.x - w.x, t.z - w.z), q = Math.min(1.5, d / 70); b.hunt = true; b.far = d; return [t.x + Math.sin(t.yaw) * t.speed * q, t.z + Math.cos(t.yaw) * t.speed * q]; }
-    const f = this.threat(w); if (f > .25) { const rx = Math.cos(it.yaw), rz = -Math.sin(it.yaw), side = (w.x - it.x) * rx + (w.z - it.z) * rz > 0 ? 1 : -1; b.hunt = true; b.flee = f; return [w.x + rx * side * 70 - Math.sin(it.yaw) * 45, w.z + rz * side * 70 - Math.cos(it.yaw) * 45]; } b.flee = 0;
-    let k = -1, bd = 1e9; const n = it.segs; for (let i = Math.round(n * .24); i < n * .85; i += 5) { const q = Math.hypot(it.px[i] - w.x, it.pz[i] - w.z); if (q < bd) { bd = q; k = i; } } if (k < 0 || bd > 260 + 320 * b.nerve) return null;
-    const i = Math.max(Math.round(n * .2), k - 24), tx = it.px[i - 2] - it.px[i + 2], tz = it.pz[i - 2] - it.pz[i + 2], l = Math.hypot(tx, tz) || 1, side = (w.x - it.px[k]) * -tz + (w.z - it.pz[k]) * tx > 0 ? 1 : -1, o = it.r + w.r + 3.5; b.hunt = true; return [it.px[i] - tz / l * side * o, it.pz[i] + tx / l * side * o];
+  /** how fast everybody goes: a kick for a new mouth, slower and slower with it full, dizzy for a moment when it has been knocked out of you. And whoever is losing gets hungrier the longer they go without */
+  pace(W) {
+    const o = this.orb, mix = (a, b, k) => a + (b - a) * clamp(k, 0, 1); let top = 0; for (const w of W.worms) top = Math.max(top, w.kept); for (const w of W.worms) { const i = w.bot ? 1 : 0; let k = 1;
+      if (W.ended) k = 1; else if (w.id === o.id) k = o.t < ORB.calm[i] ? ORB.kick[i] : mix(ORB.slow[i], ORB.heavy[i], o.t / ORB.tire); else if (w.id === o.last && o.t < ORB.daze) k = ORB.dizzy; else k = 1 + ORB.hungry[i] * clamp((w.without - 5) / (ORB.starve - 5), 0, 1) * clamp((top - w.kept) / ORB.behind, 0, 1); w.pace = k * (i ? ORB.rival : 1); }
   }
-  drive(W, w, b) { const it = this.it; if (w === it) { b.use = w.item === 'burrow' && !w.rolling && (this.hold < 55 && this.on > 0 && W.random() < .25 || b.far > 90 && b.far < 170 && W.random() < .02); b.boost = w.energy > 14 && b.far < 200; } else if (b.flee > .2) b.boost = w.energy > 4; }
+  hold(W, w) { const o = this.orb, d = ORB.held(w.r), c = Math.cos(w.pitch) * d; o.x = w.x + Math.sin(w.yaw) * c; o.z = w.z + Math.cos(w.yaw) * c; o.y = Math.max(w.y + w.r * .4 + Math.sin(w.pitch) * d, W.terrain.height(o.x, o.z) + o.r * .7); o.vx = Math.sin(w.yaw) * w.speed; o.vz = Math.cos(w.yaw) * w.speed; o.vy = 0; }
+  /** loose: it bounces, rolls downhill, and comes back off the storm */
+  roll(W, dt) {
+    const o = this.orb, T = W.terrain, O = W.wall, down = o.y - T.height(o.x, o.z) < o.r * .95;
+    if (o.t > .8) { let b = null, bd = 60; for (const w of W.worms) if (this.may(w)) { const d = Math.hypot(w.x - o.x, w.z - o.z); if (d < bd) { bd = d; b = w; } } if (b) { const k = ORB.lean * (1 + Math.max(0, o.t - 2)) * dt * (1.2 - bd / 60) / (bd || 1); o.vx += (b.x + Math.sin(b.yaw) * 6 - o.x) * k; o.vz += (b.z + Math.cos(b.yaw) * 6 - o.z) * k; } } // nobody has it: it leans towards the nearest mouth, the way salt does, and harder after two seconds. Without this, three rivals can ride round it for a minute
+    if (down) { const sx = (T.height(o.x + 3, o.z) - T.height(o.x - 3, o.z)) / 6, sz = (T.height(o.x, o.z + 3) - T.height(o.x, o.z - 3)) / 6, k = Math.exp(-dt * .7); o.vx = (o.vx - sx * 16 * dt) * k; o.vz = (o.vz - sz * 16 * dt) * k; }
+    o.vy -= RIDE.gravity * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; const g = T.height(o.x, o.z) + o.r * .86; if (o.y < g) { o.y = g; o.vy = o.vy < -4 ? o.vy * -.45 : 0; }
+    const x = o.x - O.x, z = o.z - O.z, d = Math.hypot(x, z), out = (o.vx * x + o.vz * z) / (d || 1); if (d > O.r - 25 && out > 0) { o.vx -= 1.7 * out * x / d; o.vz -= 1.7 * out * z / d; }
+  }
+  take(W, w) {
+    const o = this.orb, from = o.id, old = W.worms[from]; if (old) { old.mouthful = false; old.bumpT = Math.max(old.bumpT, .8); } Object.assign(o, { id: w.id, last: from, t: 0, pin: false, bot: w.bot ? 1 : 0 }); w.mouthful = true; w.took++; w.run = 0; w.bumpT = Math.max(w.bumpT, .8); w.energy = this.fuel = Math.max(w.energy, ORB.wind); this.said = 0;
+    W.emit('take', { id: w.id, from, x: o.x, y: o.y, z: o.z }); W.emit('note', { id: w.id, big: 'Keep it', slow: .3 }); if (old) { W.emit('note', { id: from, big: 'Take it back' }); W.emit('note', { feed: `${w.name} took it off ${whom(old)}` }); }
+    for (const q of W.worms) if (!q.bot && q !== w && !q.told) { q.told = true; W.emit('note', { id: q.id, toast: `${said(w, 'has', 'have')} it`, small: 'Hit the orb with your head', ms: 3600 }); }
+  }
+  /** knocked out of you by a stone, or by the storm, which throws it back in */
+  drop(W, w, storm) { const o = this.orb, a = storm ? Math.atan2(W.wall.x - w.x, W.wall.z - w.z) : w.yaw; w.mouthful = false; Object.assign(o, { id: -1, last: w.id, t: 0, vx: Math.sin(a) * ORB.spit, vz: Math.cos(a) * ORB.spit, vy: 10 }); W.emit('drop', { id: w.id, x: o.x, y: o.y, z: o.z }); W.emit('note', { id: w.id, toast: 'You dropped it', small: storm ? 'The storm took it off you.' : 'Mind the stones.' }); }
+  star(W) { return W.worms[this.orb.id] || W.worms[0]; }
+  // ---------- in a room. The host does the counting and says so fifteen times a second; in between, a guest only keeps the orb where it belongs
+  pack(W) { const o = this.orb, r = v => Math.round(v * 20); return [o.id, o.last, r(Math.min(o.t, 90)), o.pin ? 1 : 0, W.ended ? W.ended.id : -1, r(o.x), r(o.y), r(o.z), r(o.vx), r(o.vy), r(o.vz), ...W.worms.flatMap(w => [r(w.kept), w.took, r(w.long), Math.min(99, Math.round(w.without))])]; }
+  unpack(W, d, lag) {
+    const o = this.orb, [id, last, t, pin, won, ...n] = d; o.id = id; o.last = last; o.t = t / 20 + lag; o.pin = !!pin; W.ended = won < 0 ? null : W.ended || { hold: 4.5, id: won }; if (id < 0) { [o.x, o.y, o.z, o.vx, o.vy, o.vz] = n.slice(0, 6).map(v => v / 20); if (!pin) { o.x += o.vx * lag; o.z += o.vz * lag; } }
+    W.worms.forEach((w, i) => { const [k, took, long, without] = n.slice(6 + i * 4, 10 + i * 4); w.kept = k / 20; w.took = took; w.long = long / 20; w.without = without; w.mouthful = i === id; }); if (id >= 0) o.bot = W.worms[id].bot ? 1 : 0;
+  }
+  mirror(W, dt) { if (W.phase === 'count') return; const o = this.orb, c = W.worms[o.id]; o.t += dt; if (W.ended) o.won = (o.won || 0) + dt; if (c) this.hold(W, c); else if (!o.pin) this.roll(W, dt); this.pace(W); }
+  /** the nearest head that could have it off you */
+  after(W, w) { let b = null, bd = 1e9; for (const q of W.worms) if (q !== w && q.state === 'ride') { const d = Math.hypot(q.x - this.orb.x, q.z - this.orb.z); if (d < bd) { bd = d; b = q; } } return [b, bd]; }
+  dread(W, me) { return W.ended || this.orb.id !== me.id ? 0 : .85 * clamp(1.15 - this.after(W, me)[1] / 75, 0, 1); }
+  /** what a rival does about it is in mouths.js: carry it and dodge, chase it, or cut it off in front */
+  goal(W, w, b) { return aim(W, w, b, this.orb); }
+  drive(W, w, b) { feet(W, w, b, this.orb); }
   hud(W, me) {
-    const it = this.it, T = [...W.worms].sort(this.sort), p = T.indexOf(me) + 1, mine = it === me, sec = w => `${Math.floor(w.kept)} s`, d = Math.hypot(it.x - me.x, it.z - me.z), f = this.threat(me), by = mine ? W.worms.filter(q => q.peeling).sort((a, b) => b.peel - a.peel)[0] : null, best = W.worms.reduce((a, q) => q !== it && q.peel > (a?.peel || 0) ? q : a, null), at = T.indexOf(me);
-    return { line: mine ? 'You are It' : `${it.name} is It`, clock: `${sec(me)} of ${this.need}`, rows: (at > 5 ? [...T.slice(0, 5), me] : T.slice(0, 6)).map(w => ({ n: T.indexOf(w) + 1, name: w.name, me: w === me, hot: w === it, val: sec(w) })),
-      bar: W.ended ? null : { k: this.hold / 100, hot: this.hold < 35, text: mine ? by ? `${by.name} is pulling you off` : 'Your hold' : me.peeling ? !best || best === me ? 'It is coming loose. Stay close' : `${best.name} has pulled more than you` : this.calm ? `${it.name} is still growing` : `${it.name}'s hold` },
-      alert: !mine && f > .45 ? { text: 'Behind you', small: 'It cannot turn like you can', c: '#ff5b2e' } : null, mark: W.ended ? null : mine ? this.meal(W, me) : it.state === 'ride' ? { id: it.id, up: it.r + 9, name: 'It', sub: `${Math.round(d)} m` } : null };
+    const o = this.orb, c = W.worms[o.id], mine = c === me, T = [...W.worms].sort(this.sort), p = T.indexOf(me) + 1, sec = w => Math.floor(w.kept), left = c ? Math.ceil(this.need - c.kept) : 0, d = Math.round(Math.hypot(o.x - me.x, o.z - me.z));
+    return { strap: false, len: false, over: !!W.ended, big: sec(me), sup: `/${this.need}`, tone: mine ? 'good' : '', line: W.ended ? mine ? 'It is yours' : `${c.name} has it for good` : mine ? 'Keep it' : 'Take it', clock: `${p}${ord(p)} of ${T.length}`, rows: T.map((w, i) => ({ n: i + 1, name: w.name, me: w === me, has: w === c, val: `${sec(w)} s` })),
+      bar: W.ended || !c ? null : { k: c.kept / this.need, hot: left <= 8, text: mine ? `${some(left, 'more second')}` : `${c.name} needs ${some(left, 'more second')}` },
+      mark: W.ended || mine ? null : { ...(c ? { id: c.id, up: o.r * 2 + 4 } : { x: o.x, y: o.y + o.r + 1, z: o.z }), over: true, name: 'Take it', sub: c ? `${c.name}, ${d} m` : `${d} m` } };
   }
   result(W, me) {
-    const T = [...W.worms].sort(this.sort), p = T.indexOf(me) + 1, won = W.ended?.id === me.id, h = Math.floor(me.kept);
-    return { won, place: p, title: won ? 'It is yours' : `${p}${ord(p)} place`, text: h ? `You were It for ${some(h, 'second')} and ate ${me.fed || 'nobody'}. ${won ? 'Nobody could shift you.' : `${T[0].name} kept it.`}` : `You were never It. ${T[0].name} made up for that.`,
-      rows: (p <= 8 ? T.slice(0, 8) : [...T.slice(0, 7), me]).map(w => [T.indexOf(w) + 1, w.name, `${Math.floor(w.kept)} s`, w.fed ? `ate ${w.fed}` : w.pulled >= 1 ? `pulled ${Math.round(w.pulled)}` : '', w === me]), best: ['it', h, 'more', v => some(v, 'second')] };
+    const T = [...W.worms].sort(this.sort), p = T.indexOf(me) + 1, won = W.ended?.id === me.id, h = Math.floor(me.kept), top = Math.floor(me.long);
+    return { won, place: p, title: won ? 'Good worm' : `${p}${ord(p)} place`, text: me.took ? `You had it in your mouth for ${some(h, 'second')}, ${some(top, 'second')} in one go. You bit it ${me.took === 1 ? 'once' : me.took === 2 ? 'twice' : `${me.took} times`}.` : `You never got your mouth round it. ${T[0].name} did.`,
+      rows: T.map((w, i) => [i + 1, w.name, `${Math.floor(w.kept)} s`, w.took ? `${some(w.took, 'bite')}` : 'no bites', w === me]), best: top && ['orb', top, 'more', v => some(v, 'second')] };
   }
 }
 
 export const MODES = {
   stragglers: { name: 'Stragglers', line: 'Last at every gate gets eaten', best: v => v === 1 ? 'Won it' : `Best: ${v}${ord(v)}`, riders: 12, hint: ['Do not be last', 'Every gate the leader takes, the last rider gets eaten.'], make: () => new Stragglers() },
   runnerup: { name: 'Runner-up', line: 'The sky takes the longest worm', best: v => `Best: ${v} m`, riders: 10, hint: ['Be second', 'Every 20 seconds the ring takes the longest worm. Everyone else banks what they carry.'], make: () => new RunnerUp() },
-  it: { name: 'It', line: 'One of you is It. Take it off them.', best: v => `Best: ${v} s`, riders: 10, hint: ['You are It', 'Eat them. They will ride along your side and pull you off.', ['Take it off them', 'Ride close along its side to pull the rider off. Keep away from the mouth.']], make: () => new It() },
+  orb: { name: 'Gobstopper', line: 'One orb. Keep it in your mouth.', best: v => `Longest: ${v} s`, riders: 6, room: 8, hint: ['Bite the orb', 'Thirty seconds in your mouth and you win'], make: n => new Gobstopper(n) },
 };

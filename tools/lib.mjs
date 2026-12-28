@@ -1,5 +1,6 @@
 // Shared by the mode and campaign tests: test riders, a stand-in for what main.js does around the sim, and a few sums.
 import { World, wrap } from '../src/sim/world.js'; import { Terrain } from '../src/sim/terrain.js'; import { RIDE } from '../src/sim/config.js'; import { think } from '../src/sim/ai.js';
+import { Person, KINDS } from './person.mjs';
 export { World, Terrain, wrap };
 export const T = new Terrain(11);
 export const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : NaN; }, mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN, sum = a => a.reduce((x, y) => x + y, 0);
@@ -12,6 +13,7 @@ export const brain = (skill = .7, o = {}) => ({ skill, greed: .5, rage: .3, nerv
 export const PEOPLE = {
   bot: (skill, n = 0) => ({ kind: `skill ${skill}`, brain: brain(skill, { lane: [.35, -.35, .7, -.7, 0][n % 5] }) }), // everybody has a side they like
   idle: () => ({ kind: 'hands off', input: () => ({ steer: 0, boost: false, use: false }) }),
+  hands: (kind, n = 1) => { const P = new Person(kind, n + 1); return { kind: KINDS[kind].name, input: (W, w) => P.input(W, w) }; }, // hands that are late and a bit off, see person.mjs
   circle: () => ({ kind: 'holds left', input: () => ({ steer: 1, boost: false, use: false }) }),
   mash: () => ({ kind: 'mashes keys', input: (W, w) => { const k = W.tick / 23 | 0; return { steer: [1, -1, 0, 1, 0, -1, -1][k % 7], boost: k % 3 > 0, use: k % 2 > 0 }; } }),
 };
@@ -42,7 +44,8 @@ export class Beats {
     const m = this.me, id = m.id; if (this.over) return; for (const e of W.events) {
       if (e.type === 'death') { if (e.id === id) this.hit(W, 'thrown'); else if (e.by === id) this.hit(W, 'unseated someone'); else if (Math.hypot(e.x - m.x, e.z - m.z) < 170) this.hit(W, 'someone falls close by'); }
       else if ((e.type === 'bump' || e.type === 'hit') && (e.id === id || e.by === id)) this.hit(W, e.type); else if (['dodge', 'clang', 'power', 'use'].includes(e.type) && e.id === id) this.hit(W, e.type); else if (e.type === 'impact' && Math.hypot(e.x - m.x, e.z - m.z) < 200) this.hit(W, 'ring lands close'); else if (e.type === 'land' && e.id === id && e.air > .9) this.hit(W, 'big air');
-      else if (['out', 'it', 'bank', 'breach', 'say', 'beat', 'surface', 'chomp', 'gulp', 'missed', 'gust', 'fence', 'snatch', 'finger'].includes(e.type) || e.type === 'bull' && e.on) this.hit(W, e.type); else if (e.type === 'note' && e.big && (e.id === undefined || e.id === id)) this.hit(W, 'big word'); }
+      else if (['take', 'drop'].includes(e.type)) this.hit(W, e.type === 'drop' ? 'dropped' : e.id === id ? 'bit it' : e.from === id ? 'lost it' : 'changed mouths'); else if (e.type === 'bonk' && (e.id === id || e.by === id)) this.hit(W, 'bonk');
+      else if (['out', 'bank', 'breach', 'say', 'beat', 'surface', 'chomp', 'gulp', 'missed', 'gust', 'fence', 'snatch', 'finger'].includes(e.type) || e.type === 'bull' && e.on) this.hit(W, e.type); else if (e.type === 'note' && e.big && (e.id === undefined || e.id === id)) this.hit(W, 'big word'); }
     if (m.place !== this.place) { this.place = m.place; this.hit(W, 'place'); } const s = m.skim > .5; if (s && !this.sk) this.hit(W, 'skim'); this.sk = s; if (m.out && m.state !== 'ride') this.over = W.time;
   }
   end(W) { if (this.over) return this; const g = W.time - this.last; if (g > this.quiet) { this.quiet = g; this.at = this.last; } return this; }

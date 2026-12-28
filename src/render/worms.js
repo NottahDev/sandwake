@@ -112,12 +112,12 @@ export class Worms {
     const mk = (head) => material({ vs: (head ? '#define HEAD\n' : '') + VS, fs: (head ? '#define HEAD\n' : '') + FS, lit: true, spine: true, uniforms: this.u, side: head ? THREE.DoubleSide : THREE.FrontSide }); const mB = mk(false), mH = mk(true);
     this.seg = M.segment.map((g, i) => new Batch(g, mB, i ? 2600 : 420)); this.tail = M.tail.map(g => new Batch(g, mB, ROWS)); this.headG = [0, 1, 2].map(i => headGeometry(M, i)); this.head = this.headG.map(g => new Batch(g, mH, ROWS)); for (const b of [...this.seg, ...this.tail, ...this.head]) scene.add(b.mesh);
     this.sh = shScenes.map((sc, k) => { const m = h => material({ vs: '#define SHADOW\n' + (h ? '#define HEAD\n' : '') + VS, fs: 'void main(){}', spine: true, uniforms: { ...this.u, uSh: shU[k] }, side: THREE.DoubleSide, colorWrite: false }); const o = { seg: new Batch(M.segment[1], m(false), 900), head: new Batch(this.headG[1], m(true), ROWS), tail: new Batch(M.tail[1], m(false), ROWS) }; for (const b of Object.values(o)) sc.add(b.mesh); return o; });
-    this.info = Array.from({ length: ROWS }, () => ({ on: false })); this.fr = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sp = new THREE.Sphere(); this.tmp = new Float32Array(SLOTS * 3);
+    this.info = Array.from({ length: ROWS }, () => ({ on: false })); this.fr = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sp = new THREE.Sphere(); this.tmp = new Float32Array(SLOTS * 3); this.thin = new Float32Array(SLOTS * ROWS);
   }
   livery(row, L) { this.u.uShell.value[row].copy(rgb(L.shell)); this.u.uHide.value[row].copy(rgb(L.hide)); this.u.uGlow.value[row].copy(rgb(L.glow)); }
   /** Writes one spine. get(s,out) yields the raw centre line at arc length s behind the snout. */
   write(row, len, r, get, o = {}) {
-    const n = Math.min(SLOTS, Math.ceil(len / SPINE) + 5), T = this.tmp, D = this.data, t = U.uTime.value, out = [0, 0, 0], live = o.live ?? 1, lift = o.lift ?? .55;
+    const n = Math.min(SLOTS, Math.ceil(len / SPINE) + 5), T = this.tmp, D = this.data, t = U.uTime.value, out = [0, 0, 0], live = o.live ?? 1, lift = o.lift ?? .55, L = o.lump || null; // lump { s, R, W, k }: something as wide as R on its way down, s metres behind the snout
     for (let i = 0; i < n; i++) { get(i * SPINE, out); T[i * 3] = out[0]; T[i * 3 + 1] = out[1]; T[i * 3 + 2] = out[2]; }
     for (let k = 0; k < 2; k++) { let a = T[0], b = T[1], c = T[2]; for (let i = 1; i < n - 1; i++) { const q = i * 3, x = T[q], y = T[q + 1], z = T[q + 2]; T[q] = x * .5 + (a + T[q + 3]) * .25; T[q + 1] = y * .5 + (b + T[q + 4]) * .25; T[q + 2] = z * .5 + (c + T[q + 5]) * .25; a = x; b = y; c = z; } }
     let ux = 0, uy = 1, uz = 0; const A = row * 2 * SLOTS * 4, B = A + SLOTS * 4;
@@ -128,10 +128,11 @@ export class Worms {
       const rx = uy * tz - uz * ty, rz = ux * ty - uy * tx; // side vector (xz only; bodies sway on the sand plane)
       const ramp = Math.min(1, s / (r * 7)), sway = Math.sin(s / (r * 1.45) - t * 5.2) * r * .10 * ramp * live, up = lift * r * Math.exp(-((s / (r * 4.2)) ** 2)) + Math.sin(s / (r * .95) - t * 6.1) * r * .035 * ramp * live;
       const j = i * 4, fromTail = (len - s) / (r * 6.5), taper = s < r * 3 ? .93 + .07 * s / (r * 3) : fromTail < 1 ? Math.max(.10, .10 + .90 * Math.pow(Math.max(0, fromTail), .72)) : 1; const pulse = 1 + .045 * Math.sin(s / (r * .8) - t * 7) * ramp * live;
-      D[A + j] = T[i * 3] + rx * sway; D[A + j + 1] = T[i * 3 + 1] + up; D[A + j + 2] = T[i * 3 + 2] + rz * sway; D[A + j + 3] = r * taper * pulse; D[B + j] = ux; D[B + j + 1] = uy; D[B + j + 2] = uz; D[B + j + 3] = 1;
+      let rad = r * taper * pulse, hump = 0; if (L) { const q = (s - L.s) / L.W; this.thin[row * SLOTS + i] = rad; if (q > -3 && q < 3) { hump = Math.max(0, L.R - rad) * L.k * Math.exp(-q * q); rad += hump; } }
+      D[A + j] = T[i * 3] + rx * sway; D[A + j + 1] = T[i * 3 + 1] + up + hump * .6; D[A + j + 2] = T[i * 3 + 2] + rz * sway; D[A + j + 3] = rad; D[B + j] = ux; D[B + j + 1] = uy; D[B + j + 2] = uz; D[B + j + 3] = 1;
     }
     const e = (n - 1) * 4; for (let i = n; i < Math.min(SLOTS, n + 4); i++) for (let k = 0; k < 4; k++) { D[A + i * 4 + k] = D[A + e + k]; D[B + i * 4 + k] = D[B + e + k]; }
-    Object.assign(this.info[row], { on: true, len, r, n, jaw: o.jaw ?? .1, flash: o.flash ?? 0, pow: o.pow ?? 0, powC: o.powC, powT: o.powT ?? 9, iron: o.iron ?? 0, energy: o.energy ?? .6, saddle: o.saddle ?? true });
+    Object.assign(this.info[row], { on: true, len, r, n, jaw: o.jaw ?? .1, flash: o.flash ?? 0, pow: o.pow ?? 0, powC: o.powC, powT: o.powT ?? 9, iron: o.iron ?? 0, energy: o.energy ?? .6, saddle: o.saddle ?? true, lump: L });
   }
   off(row) { this.info[row].on = false; }
   /** spine frame on the CPU, matching the shader closely enough to seat a rider */
@@ -139,9 +140,9 @@ export class Worms {
   /** lays out segments, picks LODs, culls, and fills the shadow lists */
   update(cam, focus, shR, lodK = 1) {
     this.tex.needsUpdate = true; this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.m4); const e = cam.position, D = this.data, S = this.sp;
-    for (let row = 0; row < ROWS; row++) { const w = this.info[row]; if (!w.on) continue; this.u.uJaw.value[row] = w.jaw; this.u.uState.value[row].set(w.flash, w.iron, w.energy, 0); const pc = w.powC; this.u.uPow.value[row].set(pc ? pc.x : 0, pc ? pc.y : 0, pc ? pc.z : 0, pc ? w.pow : 0); this.u.uPowT.value[row] = w.powT; const A = row * 2 * SLOTS * 4; const at = s => { const i = Math.min(w.n - 1, Math.max(0, Math.round(s / SPINE))) * 4 + A; S.center.set(D[i], D[i + 1], D[i + 2]); return D[i + 3]; };
+    for (let row = 0; row < ROWS; row++) { const w = this.info[row]; if (!w.on) continue; this.u.uJaw.value[row] = w.jaw; this.u.uState.value[row].set(w.flash, w.iron, w.energy, 0); const pc = w.powC; this.u.uPow.value[row].set(pc ? pc.x : 0, pc ? pc.y : 0, pc ? pc.z : 0, pc ? w.pow : 0); this.u.uPowT.value[row] = w.powT; const A = row * 2 * SLOTS * 4; const at = s => { const k = Math.min(w.n - 1, Math.max(0, Math.round(s / SPINE))), i = k * 4 + A; S.center.set(D[i], D[i + 1], D[i + 2]); return w.lump ? this.thin[row * SLOTS + k] : D[i + 3]; }, wide = w.lump ? 3 : 1.75; // plates keep their places while a lump goes by underneath
       const put = (batches, sh, s, r, seed, rad) => { S.radius = rad; const d = S.center.distanceTo(e) - rad; const f = S.center; for (let k = 0; k < 2; k++) if (Math.hypot(f.x - focus[k].x, f.z - focus[k].z) < shR[k] + rad) this.sh[k][sh].add(row, s, r, seed); if (!this.fr.intersectsSphere(S)) return; const l = d < 42 * lodK * Math.sqrt(r / 3.2) ? 0 : d < 190 * lodK * Math.sqrt(r / 3.2) ? 1 : 2; batches[Math.min(l, batches.length - 1)].add(row, s, r, seed); };
-      at(w.r * 1.1); put(this.head, 'head', HEAD_BASE * w.r, w.r, 1, w.r * 2.3); let s = w.r * (HEAD_BASE - .12), i = 1; const end = w.len - w.r * .5; while (s < end && i < 260) { const mid = at(s + w.r * .4), step = SEG * Math.max(mid * .985, w.r * .22); const seat = w.saddle && s > w.r * 1.7 && s < w.r * 4.6; at(s + step * .5); put(this.seg, 'seg', s + step, step / SEG, seat ? -i : i, mid * 1.75); s += step; i++; }
+      at(w.r * 1.1); put(this.head, 'head', HEAD_BASE * w.r, w.r, 1, w.r * 2.3); let s = w.r * (HEAD_BASE - .12), i = 1; const end = w.len - w.r * .5; while (s < end && i < 260) { const mid = at(s + w.r * .4), step = SEG * Math.max(mid * .985, w.r * .22); const seat = w.saddle && s > w.r * 1.7 && s < w.r * 4.6; at(s + step * .5); put(this.seg, 'seg', s + step, step / SEG, seat ? -i : i, mid * wide); s += step; i++; }
       const tr = Math.max(w.r * .2, at(s)); put(this.tail, 'tail', s + tr * .3, tr, i, tr * 2.6); }
     for (const b of [...this.seg, ...this.tail, ...this.head]) b.flush(); for (const o of this.sh) for (const b of Object.values(o)) b.flush();
   }
